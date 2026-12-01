@@ -6,7 +6,8 @@ Cofferdam Inc.'s fork of [`fayazara/coworkers`](https://github.com/fayazara/cowo
 (MIT), deployed at `bots.cofferdam.xyz` behind Cloudflare Access: the bots of the
 agentic loop (workspace decision 0053 and `docs/runbooks/agentic-loop-completion.md`
 §3, §4, §9). Joint 3 shipped the Engineering bot, the coordinator of the engineering
-lane; joint 5 adds the Security bot (built 2026-11-03), then Marketing and Ops. GitHub stays the record,
+lane; joint 5 adds the Security bot (built 2026-11-03), Ops (2026-11-04) and Marketing
+(built 2026-12-01, workspace decision 0097). GitHub stays the record,
 Claude Code the only code executor, Cofferdam OS the authority layer, Lockkeeper
 the branch awareness. `DEPLOYMENT.md` is the founder's list and the record of
 every deployment.
@@ -28,7 +29,7 @@ and the rest of this file (below the line) is upstream's own guide.
 
 - `src/cofferdam/`: the preset bots, each with its name, role, rules floor,
   daily routine and the policy section appended last to its prompt
-  (`engineering.ts`, `security.ts`, `ops.ts`; `presets.ts` maps a preset to
+  (`engineering.ts`, `security.ts`, `ops.ts`, `marketing.ts`; `presets.ts` maps a preset to
   them and holds the shared floor check), and each bot's deployment connections
   (`tools.ts`): its own GitHub App, and its own Lockkeeper Access service token
   (`brief`, `in_flight`, `check`, `landing_order`; reads only) for Engineering and Security. Engineering: issues in the workspace
@@ -65,10 +66,45 @@ and the rest of this file (below the line) is upstream's own guide.
   keeps listed fields and drops the rest; due within 30 days or a record's `remind-days`,
   `urgent` at 7, `stale` past 45 days; read in the weekday check-in); no Lockkeeper, no
   billing credential (Cofferdam OS stays the meter), no credential for the inventory, and
-  never ZKPassport's code. A preset's further routines
+  never ZKPassport's code. Marketing (`marketing.ts`, `marketing-tools.ts`; workspace
+  decision 0097): its own App; reads cut in code to `marketing` issues no other lane
+  shares (`marketingIssueRefusal`), the Markdown files of `skills/cofferdam-basics/` and
+  `docs/product/` and `docs/app/ux.md` (`marketingDocRefusal`, no link followed;
+  `shipped_changes` gives the lines added to those files alone, never a commit's message)
+  and fixed paths of the public brand repository; every answer is a part the model sees
+  whole (`ANSWER_MAX`, measured as `agents/guards.ts` does). Three writes,
+  each asked (`post_brief`, `comment`, `file_report`), no label and no filing; a brief
+  takes plain text only (`hiddenTextRefusal`). Floor `bots: "block"`; `isolated`
+  (`presets.ts`): no shared connection, memory or skill, no list or chat of another bot,
+  no message or task from one, no routine watch, and the tools its floor blocks removed
+  (`removedTools`; Think's own `set_context` is refused when called). The queue the company Grok Bot reads (`marketingQueueBriefs`): a brief
+  is the very comment the hub recorded when the Marketing App posted it, word for word,
+  the issue's newest **Brief**, older than the approval and not edited since, on an open
+  issue whose last event about `marketing:approved` is the founder's login adding it and
+  not through a GitHub App (`approvedAt`; a cloud session acts as the founder through one,
+  while the Mac's `gh` cannot be told apart), with no report arrived since. `file_report`
+  takes only the exact words of a message the hub kept from the grant labelled "Grok Bot",
+  and posts it fenced. `outside.ts` and `client-ledger.ts` hold what the hub decides and
+  keeps about outside agents: the per-client daily caps (`CLIENT_CALLS_PER_DAY`), the
+  reports, the posted briefs. No bot may apply `marketing:approved` (`forbiddenLabels`,
+  and no agent session may either). A preset's further routines
   (`extraRoutines`) sync each under its own key (`presetRoutines`). The
   fixed values are in `config.ts`; `github-app.ts` mints per-repository,
-  per-permission tokens for any App. Tests in `cofferdam.test.ts`.
+  per-permission tokens for any App. Tests in `cofferdam.test.ts`, `marketing.test.ts`
+  and `client-ledger.test.ts`.
+- `src/control/scope.ts` and `src/mcp/consent.ts` (workspace decision 0097, rule 4): a
+  grant limited to some bots, and what the founder sets on the consent page. A grant's
+  `bots` (`McpProps`, `Caller`, `ClientRef`) is the list of the only bots it reaches;
+  absent means every bot, as upstream, so the OS's portal grant is untouched, and present
+  but malformed means none. `runOperation` refuses a limited client any operation that
+  declares no `scope`, and any bot outside the list (the same refusal as for a bot that
+  does not exist); the hub checks again where it resolves the name (`resolveTarget`: an id
+  wins over a name, and a name two bots share names neither). `read_bot`, `delegate_task`,
+  `task_status` and every Manage operation are refused, and Manage is cut to Act at
+  consent. The label is the founder's, plain ASCII, and refused when another client's
+  grant has one that reads alike; "Grok Bot" goes only to a grant of the Marketing bot
+  alone; neither reach is pre-selected, and a form that fails grants nothing. Tests in `access.test.ts`,
+  `src/mcp/consent.test.ts` and `src/mcp/oauth.test.ts` (the real OAuth library).
 - `src/cofferdam/brand/`: the Cofferdam brand over upstream's theme tokens
   (`docs/theming.md`). `brand.generated.css`, `bot-looks.generated.ts` (the
   bots' faces) and `fonts/` (Geist, Geist Mono; Geist Serif is copied but not
@@ -86,16 +122,26 @@ and the rest of this file (below the line) is upstream's own guide.
   `src/agents/user-hub.ts` (provisions each preset bot for the owner once and
   gives it the brand's face on every start, `givePresetFace`; lists
   and routes a preset's deployment connections to the bot holding it only, and
-  answers the Ops bot's `bots_spend` from its own spend sync),
+  answers the Ops bot's `bots_spend` from its own spend sync; resolves a limited
+  client's bot among its list, hands what it decides about outside agents to
+  `src/cofferdam/outside.ts`, and keeps an isolated bot apart),
   `src/agents/bot-agent.ts` (the rules floor in `policyFor`, read-only background
   turns, the policy appended to `instructions`, `ensureCofferdamPreset`, which
   also gives the bot its preset's face for its own page and brings a preset
-  routine's change in code to an existing bot once, keyed by `routineKey`),
+  routine's change in code to an existing bot once, keyed by `routineKey`; an isolated
+  preset's turn without the shared memory, the other bots, its blocked tools or a watch),
   `src/control/operation.ts`, `src/control/bots.ts` and `src/mcp/server.ts`
   (an operation may declare itself `idempotent`, which `/mcp` publishes as
   `idempotentHint`; an outside agent's `message_bot` requires its
   `clientRequestId` and is the one that does, so Cofferdam OS can auto-approve
-  it through the MCP portal, joint 9),
+  it through the MCP portal, joint 9; an operation's `scope`, and `marketing_queue`, a
+  read for a limited grant that the hub answers with no model turn),
+  `src/control/access.ts`, `src/control/operations.ts`, `src/mcp/oauth.ts`,
+  `src/mcp/scopes.ts`, `src/lib/agent-fns.ts` and `src/components/agents-settings.tsx`
+  (the bot list and the label: checked, shown on the consent page and in Settings),
+  `src/lib/call-preview.ts` and `src/agents/desk.ts` (an approval card shows the longest
+  brief or report whole), `src/components/thread.tsx` (a reply's
+  images and links fetch nothing on opening the chat), `vitest.config.ts` (the OAuth library inlined for its test),
   `cloudflare.config.ts` (custom domain, no workers.dev, Claude through the
   bots' own `cofferdam-coworkers` gateway, no fallback model, email off, the Cofferdam bindings),
   `pnpm-workspace.yaml` (pnpm 11's `allowBuilds`, and the security
@@ -129,8 +175,8 @@ and the rest of this file (below the line) is upstream's own guide.
   this tree, the chat or a command argument. Model provider keys live on the AI
   Gateway as Provider Keys, not on the Worker.
 - The bots' writes stay ask-first and their background turns read-only, enforced
-  in `src/cofferdam/presets.ts` (with each preset's floor in `engineering.ts`
-  and `security.ts`) and the hooks above; never relax that in
+  in `src/cofferdam/presets.ts` (with each preset's floor in `engineering.ts`,
+  `security.ts`, `ops.ts` and `marketing.ts`) and the hooks above; never relax that in
   code or prose, and never grant "always allow" for an issue write, a label, a
   post or a message to a person. A new bot preset or connection is a reviewed
   change to `src/cofferdam/`, recorded in the workspace runbook.

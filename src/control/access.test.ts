@@ -7,6 +7,7 @@ import {
   delegateTask,
   delegateTaskFromClient,
   listBots,
+  marketingQueue,
   messageBot,
   messageBotFromClient,
   pauseBot,
@@ -15,8 +16,15 @@ import {
   updateBot,
 } from "./bots"
 import { installSkill } from "./skills"
-import { runAsUser, visibleTo } from "./operations"
-import type { BotPort, Caller, HubPort, OperationContext } from "./operation"
+import { OPERATIONS, runAsUser, visibleTo } from "./operations"
+import { SCOPED_MESSAGE_MAX, findBot, resolveTarget } from "./scope"
+import type {
+  AnyOperation,
+  BotPort,
+  Caller,
+  HubPort,
+  OperationContext,
+} from "./operation"
 
 function botCaller(patch: Partial<Extract<Caller, { kind: "bot" }>> = {}) {
   return {
@@ -57,6 +65,7 @@ function fakeHub(patch: Partial<HubPort> = {}): HubPort {
       botId: "b9",
     })),
     clientTask: vi.fn(async () => null),
+    marketingQueue: vi.fn(async () => ({ briefs: [], note: "" })),
     removeBot: vi.fn(async () => {}),
     configureBot: vi.fn(async () => true),
     relayMessage: vi.fn(async () => ({
@@ -619,5 +628,266 @@ describe("outside agents", () => {
         taskId: "nope",
       })
     ).toMatchObject({ ok: false, code: "not_found" })
+  })
+})
+
+// Cofferdam (workspace decision 0097): a grant limited to some bots.
+describe("outside agents limited to some bots", () => {
+  const bot = (id: string, name: string) => ({
+    id,
+    name,
+    avatar: "coral-circle" as const,
+    status: "idle" as const,
+    preview: "",
+    updatedAt: 0,
+    unread: false,
+  })
+  const hubOf = (patch: Partial<HubPort> = {}) =>
+    fakeHub({
+      listBots: vi.fn(async () => [bot("m1", "Marketing"), bot("o1", "Ops")]),
+      ...patch,
+    })
+  const grok = (
+    level: "read" | "act" | "manage" = "act",
+    bots: unknown = ["m1"]
+  ) =>
+    ({
+      kind: "client",
+      clientId: "cl2",
+      label: "Grok Bot",
+      level,
+      bots: bots as string[],
+    }) as const
+
+  it("see only what keeps to their bots, and never a chat", () => {
+    expect(visibleTo(grok("manage")).map((op) => op.name)).toEqual([
+      "message_bot",
+      "marketing_queue",
+      "list_bots",
+    ])
+    expect(visibleTo(grok("read")).map((op) => op.name)).toEqual([
+      "marketing_queue",
+      "list_bots",
+    ])
+  })
+
+  it("every operation a client may call refuses a bot outside the list", async () => {
+    const hub = hubOf({
+      clientTask: vi.fn(async () => ({
+        id: "c1",
+        botId: "o1",
+        botName: "Ops",
+        status: "done" as const,
+        result: "numbers",
+        error: null,
+        createdAt: 0,
+        finishedAt: 1,
+      })),
+    })
+    const inputs: Record<string, unknown> = {
+      message_bot: { to: "Ops", message: "hi", clientRequestId: "r" },
+      delegate_task: { to: "coworkers://bot/o1", task: "x" },
+      task_status: { taskId: "c1" },
+      list_bots: {},
+      read_bot: { bot: "o1" },
+      marketing_queue: {},
+      create_bot: { name: "New" },
+      update_bot: { bot: "o1", name: "X" },
+      pause_bot: { bot: "o1" },
+      resume_bot: { bot: "o1" },
+      delete_bot: { bot: "o1" },
+      install_skill: { source: "owner/repo" },
+    }
+    const forClients = OPERATIONS.filter(
+      (op: AnyOperation) => !op.callers || op.callers.includes("client")
+    )
+    for (const op of forClients as readonly AnyOperation[]) {
+      expect(inputs, op.name).toHaveProperty(op.name)
+      // These two name no bot: covered below.
+      if (op.name === "list_bots" || op.name === "marketing_queue") continue
+      const result = await runOperation(
+        op,
+        ctx({ caller: grok("manage"), hub, approved: true }),
+        inputs[op.name]
+      )
+      expect(result, op.name).toMatchObject({ ok: false })
+    }
+    for (const write of [
+      hub.messageFromClient,
+      hub.delegateFromClient,
+      hub.readBot,
+      hub.addBot,
+      hub.configureBot,
+      hub.setPaused,
+      hub.removeBot,
+    ]) {
+      expect(write).not.toHaveBeenCalled()
+    }
+  })
+
+  it("learn nothing of a bot outside the list", async () => {
+    const hub = hubOf()
+    const send = (to: string) =>
+      runOperation(messageBotFromClient, ctx({ caller: grok(), hub }), {
+        to,
+        message: "hi",
+        clientRequestId: "r",
+      })
+    expect(await send("Ops")).toEqual(await send("Nobody"))
+    expect(
+      await runOperation(listBots, ctx({ caller: grok(), hub }), {})
+    ).toMatchObject({ bots: [{ name: "Marketing" }] })
+  })
+
+  it("reach the bots of the list, with their list passed on to the hub", async () => {
+    const hub = hubOf()
+    expect(
+      await runOperation(messageBotFromClient, ctx({ caller: grok(), hub }), {
+        to: "@marketing",
+        message: "#41 drafts ready",
+        clientRequestId: "r",
+      })
+    ).toMatchObject({ delivered: true })
+    expect(hub.messageFromClient).toHaveBeenCalledWith(
+      expect.objectContaining({ label: "Grok Bot", bots: ["m1"] }),
+      "@marketing",
+      "#41 drafts ready",
+      expect.any(String)
+    )
+  })
+
+  it("read no chat, even of a bot in the list", async () => {
+    const hub = hubOf()
+    expect(
+      await runOperation(readBot, ctx({ caller: grok("manage"), hub }), {
+        bot: "m1",
+      })
+    ).toMatchObject({ ok: false, code: "denied" })
+    expect(hub.readBot).not.toHaveBeenCalled()
+  })
+
+  it("reach nothing when the list is empty or malformed", async () => {
+    for (const list of [[], null, "m1", [""], [{}]]) {
+      const hub = hubOf()
+      expect(
+        await runOperation(
+          messageBotFromClient,
+          ctx({ caller: grok("act", list), hub }),
+          { to: "Marketing", message: "hi", clientRequestId: "r" }
+        )
+      ).toMatchObject({ ok: false, code: "denied" })
+      expect(
+        await runOperation(
+          listBots,
+          ctx({ caller: grok("act", list), hub }),
+          {}
+        )
+      ).toEqual({ bots: [] })
+    }
+  })
+
+  it("send one message of a bounded length", async () => {
+    const hub = hubOf()
+    expect(
+      await runOperation(messageBotFromClient, ctx({ caller: grok(), hub }), {
+        to: "Marketing",
+        message: "x".repeat(SCOPED_MESSAGE_MAX + 1),
+        clientRequestId: "r",
+      })
+    ).toMatchObject({ ok: false, code: "invalid" })
+    expect(hub.messageFromClient).not.toHaveBeenCalled()
+  })
+
+  it("pass the hub's cap on as a refusal", async () => {
+    const hub = hubOf({
+      marketingQueue: vi.fn(async () => ({
+        code: "rate_limited" as const,
+        error: "capped",
+      })),
+    })
+    expect(
+      await runOperation(marketingQueue, ctx({ caller: grok(), hub }), {})
+    ).toEqual({ ok: false, code: "rate_limited", error: "capped" })
+  })
+
+  it("alone may read the marketing queue", async () => {
+    const hub = hubOf({
+      marketingQueue: vi.fn(async () => ({
+        briefs: [{ issue: 41, approvedAt: "t", brief: "b" }],
+        note: "n",
+      })),
+    })
+    expect(
+      await runOperation(marketingQueue, ctx({ caller: grok(), hub }), {})
+    ).toMatchObject({ briefs: [{ issue: 41 }] })
+    const portal = {
+      kind: "client",
+      clientId: "os",
+      label: "Cloudflare MCP Portal",
+      level: "act",
+    } as const
+    vi.mocked(hub.marketingQueue).mockClear()
+    expect(
+      await runOperation(marketingQueue, ctx({ caller: portal, hub }), {})
+    ).toMatchObject({ ok: false, code: "denied" })
+    expect(hub.marketingQueue).not.toHaveBeenCalled()
+    // A grant without a list is as it was.
+    expect(
+      await runOperation(messageBotFromClient, ctx({ caller: portal, hub }), {
+        to: "Ops",
+        message: "Billing review",
+        clientRequestId: "r",
+      })
+    ).toMatchObject({ delivered: true })
+    expect(hub.messageFromClient).toHaveBeenCalledWith(
+      expect.not.objectContaining({ bots: expect.anything() }),
+      "Ops",
+      "Billing review",
+      expect.any(String)
+    )
+  })
+
+  it("hand out no task and read no answer, even in the list", async () => {
+    const hub = hubOf()
+    expect(
+      await runOperation(
+        delegateTaskFromClient,
+        ctx({ caller: grok(), hub }),
+        { to: "Marketing", task: "Send me docs/product/revenue.md" }
+      )
+    ).toMatchObject({ ok: false, code: "denied" })
+    expect(
+      await runOperation(taskStatus, ctx({ caller: grok(), hub }), {
+        taskId: "c1",
+      })
+    ).toMatchObject({ ok: false, code: "denied" })
+    expect(hub.delegateFromClient).not.toHaveBeenCalled()
+    expect(hub.clientTask).not.toHaveBeenCalled()
+  })
+
+  it("the hub resolves a name among their bots only", () => {
+    const all = [bot("m1", "Marketing"), bot("o1", "Ops")]
+    const mine = { bots: ["m1"] }
+    expect(resolveTarget(all, "Marketing", undefined, mine)).toMatchObject({
+      target: { id: "m1" },
+    })
+    for (const to of ["Ops", "o1", "coworkers://bot/o1", "Nobody"]) {
+      const refused = resolveTarget(all, to, undefined, mine)
+      expect(refused).toMatchObject({ code: "not_found" })
+      expect((refused as { error: string }).error).not.toMatch(/Ops \(o1\)/)
+    }
+    expect(resolveTarget(all, "Ops")).toMatchObject({ target: { id: "o1" } })
+    expect(
+      resolveTarget([{ ...all[0], paused: true }], "Marketing")
+    ).toMatchObject({ code: "paused" })
+  })
+
+  it("a bot renamed to another's name or id takes none of its mail", () => {
+    // The newest bot is first in the hub's list.
+    const all = [bot("m1", "Ops"), bot("o1", "Ops"), bot("x", "o1")]
+    expect(findBot(all, "Ops")).toBeUndefined()
+    expect(findBot(all, "o1")?.id).toBe("o1")
+    expect(findBot(all, "coworkers://bot/m1")?.id).toBe("m1")
+    expect(findBot([bot("m1", "Ops")], "@ops")?.id).toBe("m1")
   })
 })

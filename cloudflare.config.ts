@@ -20,12 +20,13 @@ const deploy: Partial<{
   emailDomain: string
   emailZoneId: string
   // Cofferdam: the owner whose hub gets the preset bots, and the
-  // Engineering, Security and Ops GitHub Apps' ids. None is secret; all stay in
+  // Engineering, Security, Ops and Marketing GitHub Apps' ids. None is secret; all stay in
   // the ignored deploy file with the Access values.
   cofferdamOwner: string
   githubAppId: string
   securityGithubAppId: string
   opsGithubAppId: string
+  marketingGithubAppId: string
 }> =
   // The installer packs a release for everyone: never with your values.
   !process.env.COWORKERS_PACKING && DEPLOY_FILE
@@ -208,6 +209,10 @@ export default defineConfig({
       // token and no billing credential.
       OPS_GITHUB_APP_ID: bindings.text(deploy.opsGithubAppId ?? ""),
       OPS_GITHUB_APP_PRIVATE_KEY: bindings.secret(),
+      // Cofferdam: the Marketing bot's own GitHub App (Contents read and
+      // Issues write on the workspace repository; workspace decision 0097).
+      MARKETING_GITHUB_APP_ID: bindings.text(deploy.marketingGithubAppId ?? ""),
+      MARKETING_GITHUB_APP_PRIVATE_KEY: bindings.secret(),
       // Cofferdam: the Ops bot reads the XMTP backend's TLS certificate as
       // deployed (its dates and names only) through the backend Worker's
       // CertificateStatus entrypoint (cofferdam-api xmtp/backend). The backend

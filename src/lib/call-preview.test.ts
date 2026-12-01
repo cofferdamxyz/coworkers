@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   approvalLabels,
   editedPreview,
+  genericRows,
   humanKey,
   previewOf,
 } from "./call-preview"
@@ -143,5 +144,14 @@ describe("humanKey", () => {
     expect(humanKey("sentAt")).toBe("Sent at")
     expect(humanKey("due_date")).toBe("Due date")
     expect(humanKey("to")).toBe("To")
+  })
+})
+
+// Cofferdam (workspace decision 0097): a brief, a draft or a report is whole on
+// its card.
+describe("a long text to approve", () => {
+  it("is shown to its end", () => {
+    const { rows } = genericRows({ body: `${"a".repeat(7_990)} THE END` })
+    expect(rows[0].value).toMatch(/THE END$/)
   })
 })

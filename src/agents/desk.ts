@@ -16,7 +16,8 @@ export const DONE_KEEP_MS = 3 * 24 * 60 * 60 * 1000
 export const FYI_KEEP_MS = 14 * 24 * 60 * 60 * 1000
 const MAX_FOUND_CHARS = 700
 const MAX_TITLE_CHARS = 110
-const MAX_DETAIL_CHARS = 2_000
+// Cofferdam: a whole brief or report, as on the chat's card (call-preview.ts).
+const MAX_DETAIL_CHARS = 10_000
 
 function clip(text: string, max: number) {
   return text.length > max ? `${text.slice(0, max - 1)}…` : text

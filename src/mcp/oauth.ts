@@ -11,6 +11,19 @@ import { LEVEL_SCOPES } from "./scopes"
 import type { McpProps } from "./scopes"
 import { oauthKv } from "./oauth-store"
 import { serveMcp } from "./server"
+// Cofferdam: the label and the bot list the founder sets (decision 0097).
+import type { UserHub } from "@/agents/user-hub"
+import {
+  LABEL_MAX,
+  botsFrom,
+  cappedLevel,
+  grokRefusal,
+  labelRefusal,
+  looksLikePortal,
+  replacedLabels,
+  suggestedLabel,
+} from "./consent"
+import type { ExistingGrant } from "./consent"
 
 /**
  * Outside agents (Claude Code, Codex, ChatGPT, any MCP client) sign in
@@ -148,20 +161,63 @@ async function authorize(
         const denied = await oauth.denyConsent(request, handle)
         return new Response(null, { status: 302, headers: denied.headers })
       }
-      const level = levelFrom(form.get("level"))
+      // Cofferdam: the bot list and the label, before anything is granted.
+      const { bots, marketingBot } = await botsOf(env, userId)
+      const reach = botsFrom(form, bots)
+      const limited = "error" in reach ? undefined : reach.bots
+      const level = cappedLevel(levelFrom(form.get("level")), limited)
+      const label = String(form.get("label") ?? "").trim()
       const approved = await oauth.approveConsent(request, handle, {
         scope: scopesFor(level),
       })
       const details = await oauth.describeConsent(approved.request)
+      const grants = await grantsOf(oauth, userId)
+      const refusal =
+        "error" in reach
+          ? reach.error
+          : (labelRefusal(label, details.clientId, grants) ??
+            grokRefusal(label, limited, marketingBot))
+      if (refusal) {
+        // The handle works once: show the form again with a new one.
+        const consent = await oauth.beginConsent(approved.request)
+        for (const cookie of approved.headers.getSetCookie()) {
+          consent.headers.append("Set-Cookie", cookie)
+        }
+        consent.headers.set("Content-Type", "text/html; charset=utf-8")
+        return new Response(
+          consentPage(details, consent.handle, {
+            bots,
+            grants,
+            error: refusal,
+            label: label.slice(0, LABEL_MAX),
+            level,
+            picked: form.getAll("bot").map(String),
+            reach: String(form.get("reach") ?? ""),
+          }),
+          { status: 400, headers: consent.headers }
+        )
+      }
       const props: McpProps = {
         userId,
         level,
-        label: details.clientName,
+        label,
+        ...(limited ? { bots: limited } : {}),
       }
       const { redirectTo } = await oauth.completeAuthorization({
         request: approved.request,
         userId,
-        metadata: { label: props.label, level, approvedAt: Date.now() },
+        metadata: {
+          label: props.label,
+          level,
+          approvedAt: Date.now(),
+          ...(limited
+            ? {
+                bots: bots
+                  .filter((b) => limited.includes(b.id))
+                  .map((b) => b.name),
+              }
+            : {}),
+        },
         scope: scopesFor(level),
         props,
       })
@@ -172,9 +228,21 @@ async function authorize(
     const details = await oauth.describeConsent(authRequest)
     const consent = await oauth.beginConsent(authRequest)
     consent.headers.set("Content-Type", "text/html; charset=utf-8")
-    return new Response(consentPage(details, consent.handle), {
-      headers: consent.headers,
-    })
+    const [{ bots }, grants] = await Promise.all([
+      botsOf(env, userId),
+      grantsOf(oauth, userId),
+    ])
+    return new Response(
+      consentPage(details, consent.handle, {
+        bots,
+        grants,
+        label: suggestedLabel(details.clientName),
+        level: "read",
+        picked: [],
+        reach: "",
+      }),
+      { headers: consent.headers }
+    )
   } catch (error) {
     if (error instanceof AuthorizationError && error.redirectTo) {
       return Response.redirect(error.redirectTo, 302)
@@ -195,6 +263,41 @@ async function authorize(
     }
     throw error
   }
+}
+
+/** Cofferdam: the user's bots, for the consent page. */
+async function botsOf(env: Env, userId: string) {
+  const hub = (
+    env.UserHub as unknown as DurableObjectNamespace<UserHub>
+  ).getByName(userId)
+  const [bots, marketingBot] = await Promise.all([
+    hub.listBots(),
+    hub.presetBot("marketing"),
+  ])
+  return { bots: bots.map(({ id, name }) => ({ id, name })), marketingBot }
+}
+
+/** Cofferdam: every grant the user has given, by client and label. */
+async function grantsOf(
+  oauth: ReturnType<OAuthAuthorizationServer<OAuthEnv>["getOAuthApi"]>,
+  userId: string
+): Promise<ExistingGrant[]> {
+  const grants: ExistingGrant[] = []
+  let cursor: string | undefined
+  do {
+    const page = await oauth.listUserGrants(userId, { limit: 100, cursor })
+    for (const grant of page.items) {
+      grants.push({
+        clientId: grant.clientId,
+        label:
+          typeof grant.metadata?.label === "string"
+            ? grant.metadata.label
+            : ((await oauth.lookupClient(grant.clientId))?.clientName ?? ""),
+      })
+    }
+    cursor = page.cursor
+  } while (cursor)
+  return grants
 }
 
 function levelFrom(value: FormDataEntryValue | null): AccessLevel {
@@ -233,7 +336,19 @@ const LEVELS: { level: AccessLevel; title: string; detail: string }[] = [
 ]
 
 /** The consent page's HTML. Sent with `beginConsent()`'s headers, which forbid framing. */
-function consentPage(details: ConsentDescription, handle: string) {
+function consentPage(
+  details: ConsentDescription,
+  handle: string,
+  form: {
+    bots: { id: string; name: string }[]
+    grants: ExistingGrant[]
+    label: string
+    level: AccessLevel
+    picked: string[]
+    reach: string
+    error?: string
+  }
+) {
   const name = escape(details.clientName)
   const origin = details.clientDomain
     ? `Published by <strong>${escape(details.clientDomain)}</strong>.`
@@ -243,21 +358,57 @@ function consentPage(details: ConsentDescription, handle: string) {
     : ""
   const options = LEVELS.map(
     ({ level, title, detail }) => `<label class="option">
-      <input type="radio" name="level" value="${level}"${level === "read" ? " checked" : ""}>
+      <input type="radio" name="level" value="${level}"${level === form.level ? " checked" : ""}>
       <span><strong>${title}</strong><span>${detail}</span></span>
     </label>`
   ).join("")
+  // Cofferdam: the label, the bot list, and what this consent replaces.
+  const replaced = replacedLabels(details.clientId, form.grants)
+    .map(
+      (label) =>
+        `<p class="warn">Connecting replaces <strong>${escape(label)}</strong>, connected by this same app, with what you choose here.</p>`
+    )
+    .join("")
+  const portal = looksLikePortal(details.clientName)
+    ? `<p class="warn">The Ops bot reads messages under this name as Cofferdam OS's. Keep the name only if you are connecting the OS's own portal entry; give any other entry its own.</p>`
+    : ""
+  const error = form.error
+    ? `<p class="warn" role="alert">${escape(form.error)}</p>`
+    : ""
+  const picks = form.bots
+    .map(
+      ({ id, name }) => `<label class="option">
+      <input type="checkbox" name="bot" value="${escape(id)}"${form.picked.includes(id) ? " checked" : ""}>
+      <span><strong>${escape(name)}</strong></span>
+    </label>`
+    )
+    .join("")
   return html(
     `Connect ${name} to Coworkers?`,
     `<p>${origin} Access will be sent to <strong>${escape(details.redirectHost)}</strong>.</p>
-    ${loopback}
+    ${loopback}${replaced}${portal}${error}
     <form method="post">
       <input type="hidden" name="handle" value="${escape(handle)}">
+      <fieldset><legend>Its name here</legend>
+        <input class="text" type="text" name="label" value="${escape(form.label)}" maxlength="${LABEL_MAX}" required autocomplete="off">
+        <p class="fine">Your bots see it on every message it sends. No other connected agent may have the same name.</p>
+      </fieldset>
+      <fieldset><legend>Which bots may it reach?</legend>
+        <label class="option">
+          <input type="radio" name="reach" value="all" required${form.reach === "all" ? " checked" : ""}>
+          <span><strong>Every bot</strong></span>
+        </label>
+        <label class="option">
+          <input type="radio" name="reach" value="some" required${form.reach === "some" ? " checked" : ""}>
+          <span><strong>Only the ones ticked below</strong><span>It sees and reaches no other bot, reads no chat, and manages none.</span></span>
+        </label>
+        ${picks}
+      </fieldset>
       <fieldset><legend>What may it do?</legend>${options}</fieldset>
       <p class="fine">You can disconnect it any time in Settings → Connected agents.</p>
       <div class="actions">
-        <button name="decision" value="deny" class="secondary">Cancel</button>
         <button name="decision" value="approve" class="primary">Connect</button>
+        <button name="decision" value="deny" class="secondary" formnovalidate>Cancel</button>
       </div>
     </form>`
   )
@@ -292,7 +443,9 @@ function html(title: string, body: string) {
   .option span { display: flex; flex-direction: column; }
   .option span span { color: var(--sub); font-size: 14px; }
   .fine { font-size: 13px; }
-  .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .text { box-sizing: border-box; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: transparent; color: inherit; font: inherit; }
+  fieldset .fine { margin: 6px 0 0; }
+  .actions { display: flex; flex-direction: row-reverse; justify-content: flex-start; gap: 8px; margin-top: 16px; }
   button { font: inherit; font-weight: 500; padding: 8px 18px; border-radius: 999px; border: 0; cursor: pointer; }
   .primary { background: light-dark(#111, #eee); color: light-dark(#fff, #111); }
   .secondary { background: var(--tint); color: inherit; }

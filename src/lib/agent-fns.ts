@@ -12,6 +12,8 @@ export interface ConnectedAgent {
   label: string
   level: AccessLevel
   connectedAt: number
+  /** Cofferdam: the names of the only bots it may reach. Absent: every bot. */
+  bots?: string[]
 }
 
 async function signedIn() {
@@ -37,6 +39,9 @@ export const getConnectedAgents = createServerFn().handler(
           label,
           level: levelOfScopes(grant.scope) ?? "read",
           connectedAt: grant.createdAt * 1000,
+          ...(Array.isArray(grant.metadata?.bots)
+            ? { bots: (grant.metadata.bots as unknown[]).map(String) }
+            : {}),
         }
       })
     )

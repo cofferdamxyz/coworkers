@@ -7,6 +7,7 @@ import {
   delegateTaskFromClient,
   deleteBot,
   listBots,
+  marketingQueue,
   messageBot,
   messageBotFromClient,
   pauseBot,
@@ -17,6 +18,8 @@ import {
 } from "./bots"
 import { installSkill } from "./skills"
 import { LEVEL_RANK, isFailure, levelOf } from "./operation"
+// Cofferdam: grants limited to some bots.
+import { botList } from "./scope"
 import type {
   AnyOperation,
   Caller,
@@ -31,6 +34,8 @@ export const OPERATIONS = [
   messageBotFromClient,
   delegateTaskFromClient,
   taskStatus,
+  // Cofferdam: the company Grok Bot's read (decision 0097).
+  marketingQueue,
   listBots,
   readBot,
   createBot,
@@ -53,7 +58,10 @@ export function visibleTo(caller: Caller): AnyOperation[] {
     (op) =>
       (!op.callers || op.callers.includes(caller.kind)) &&
       LEVEL_RANK[levelOf(caller)] >= LEVEL_RANK[op.level] &&
-      !(caller.kind === "client" && op.effect === "destructive")
+      !(caller.kind === "client" && op.effect === "destructive") &&
+      // Cofferdam: a limited client sees only what keeps to its bots.
+      (caller.kind !== "client" ||
+        (botList(caller) !== null ? op.scope !== undefined : !op.scopedOnly))
   )
 }
 

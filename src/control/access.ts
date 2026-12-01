@@ -1,7 +1,15 @@
 import { DEFAULT_RULES } from "@/lib/types"
 import type { AccessLevel, ActionClass, RulePolicy } from "@/lib/types"
 import { LEVEL_RANK, fail, levelOf } from "./operation"
-import type { Caller, Failure, Operation, OperationContext } from "./operation"
+import type {
+  AnyOperation,
+  Caller,
+  Failure,
+  Operation,
+  OperationContext,
+} from "./operation"
+// Cofferdam: grants limited to some bots.
+import { botList, scopeRefusal } from "./scope"
 
 /**
  * The one checker every transport goes through. In order: who may call it,
@@ -35,6 +43,23 @@ export async function runOperation<I, O>(
   }
   const over = op.ceiling?.(caller, parsed.data)
   if (over) return over
+  // Cofferdam: a client limited to some bots reaches no other (decision 0097).
+  if (caller.kind === "client") {
+    if (botList(caller) !== null) {
+      const refused = await scopeRefusal(
+        op as AnyOperation,
+        caller,
+        ctx.hub,
+        parsed.data
+      )
+      if (refused) return refused
+    } else if (op.scopedOnly) {
+      return fail(
+        "denied",
+        `${op.name} is only for a connection limited to some bots.`
+      )
+    }
+  }
   return op.run(ctx, parsed.data)
 }
 

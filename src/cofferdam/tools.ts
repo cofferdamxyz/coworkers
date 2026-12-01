@@ -9,7 +9,8 @@
  * spend from the hub's gateway sync (`bots_spend`, answered by the UserHub,
  * which holds it), and the ZKPassport watch (./zkpassport): its public reads
  * and its one issue, which takes only text ending with the watch's marker;
- * no Lockkeeper. The UserHub lists a bot's connections only to
+ * no Lockkeeper. Marketing: its lane's issues, a fixed list of documents and
+ * the Grok Bot reports, through its own App (./marketing-tools). The UserHub lists a bot's connections only to
  * that bot and routes their calls here with its preset, so no other bot sees
  * the tools or the credentials (§4, §9).
  *
@@ -22,6 +23,7 @@ import {
   DISPATCH_BRANCH,
   DISPATCH_LABEL,
   LANE_LABELS,
+  MARKETING_APPROVED_LABEL,
   BOT_BUDGET_PER_DAY_USD,
   GATEWAY_BUDGET_PER_MONTH_USD,
   MAX_IN_FLIGHT,
@@ -38,6 +40,11 @@ import { githubConfigured, installationToken, repoApi } from "./github-app"
 import type { GitHubAppEnv } from "./github-app"
 import { callLockkeeper, lockkeeperConfigured } from "./lockkeeper"
 import type { LockkeeperEnv } from "./lockkeeper"
+import {
+  callMarketingTool,
+  MARKETING_TOOLS,
+} from "./marketing-tools"
+import type { ClientLedger } from "./client-ledger"
 import {
   callSecurityAlertTool,
   isSecurityAlertTool,
@@ -84,8 +91,14 @@ export interface OpsEnv {
   CREDENTIALS_INVENTORY: unknown
 }
 
+/** The Marketing bot's App. */
+export interface MarketingEnv {
+  MARKETING_GITHUB_APP_ID: string
+  MARKETING_GITHUB_APP_PRIVATE_KEY: string
+}
+
 export type CofferdamEnv = Partial<
-  GitHubAppEnv & LockkeeperEnv & SecurityEnv & OpsEnv
+  GitHubAppEnv & LockkeeperEnv & SecurityEnv & OpsEnv & MarketingEnv
 >
 
 export const GITHUB_CONNECTION = "cofferdam-github"
@@ -97,6 +110,7 @@ export const OPS_SPEND_CONNECTION = "cofferdam-ops-spend"
 export const OPS_ZKPASSPORT_CONNECTION = "cofferdam-ops-zkpassport"
 export const OPS_CERTIFICATE_CONNECTION = "cofferdam-ops-certificate"
 export const OPS_CREDENTIALS_CONNECTION = "cofferdam-ops-credentials"
+export const MARKETING_GITHUB_CONNECTION = "cofferdam-marketing-github"
 
 /**
  * Each preset's connections: its GitHub App, and Lockkeeper or the hub's
@@ -131,6 +145,10 @@ export const PRESET_CONNECTIONS: Record<
     certificate: OPS_CERTIFICATE_CONNECTION,
     credentials: OPS_CREDENTIALS_CONNECTION,
     githubName: "GitHub (Ops App)",
+  },
+  marketing: {
+    github: MARKETING_GITHUB_CONNECTION,
+    githubName: "GitHub (Marketing App)",
   },
 }
 
@@ -179,6 +197,12 @@ export function presetApp(
       GITHUB_APP_PRIVATE_KEY: env.OPS_GITHUB_APP_PRIVATE_KEY,
     }
   }
+  if (preset === "marketing") {
+    return {
+      GITHUB_APP_ID: env.MARKETING_GITHUB_APP_ID,
+      GITHUB_APP_PRIVATE_KEY: env.MARKETING_GITHUB_APP_PRIVATE_KEY,
+    }
+  }
   return {
     GITHUB_APP_ID: env.GITHUB_APP_ID,
     GITHUB_APP_PRIVATE_KEY: env.GITHUB_APP_PRIVATE_KEY,
@@ -190,8 +214,8 @@ export function presetLockkeeper(
   env: CofferdamEnv,
   preset: Preset
 ): Partial<LockkeeperEnv> {
-  // Ops never reads Lockkeeper (agentic-loop-completion.md §4).
-  if (preset === "ops") return {}
+  // Ops and Marketing never read Lockkeeper (agentic-loop-completion.md §4).
+  if (preset === "ops" || preset === "marketing") return {}
   return preset === "security"
     ? {
         LOCKKEEPER_URL: env.LOCKKEEPER_URL,
@@ -461,6 +485,7 @@ const PRESET_GITHUB_TOOLS: Record<Preset, ToolDef[]> = {
     SECURITY_COMMENT,
   ],
   ops: [OPS_READ_DOC, ...OPS_ISSUE_TOOLS, OPS_CREATE_ISSUE, OPS_COMMENT],
+  marketing: MARKETING_TOOLS,
 }
 
 /** The ZKPassport watch's tools: public reads, compared with the runbook. */
@@ -806,7 +831,11 @@ function labelsOf(args: Record<string, unknown>) {
   if (!Array.isArray(v) || v.some((l) => typeof l !== "string")) {
     throw new Error("labels must be a list of label names.")
   }
-  return [...new Set((v as string[]).map((l) => l.trim()).filter(Boolean))]
+  // Lower case, as every label here is: GitHub takes a label in any case, and
+  // the checks below compare it exactly.
+  return [
+    ...new Set((v as string[]).map((l) => l.trim().toLowerCase()).filter(Boolean)),
+  ]
 }
 
 /** The repository a dispatched issue names: a `repo:` label or the body. */
@@ -878,6 +907,8 @@ export function forbiddenLabels(labels: string[], allowDispatch: boolean) {
   return labels.filter(
     (l) =>
       (ROUTINE_LABELS as readonly string[]).includes(l) ||
+      // The founder's alone, by hand (decision 0097, rule 5).
+      l === MARKETING_APPROVED_LABEL ||
       (l === DISPATCH_LABEL && !allowDispatch)
   )
 }
@@ -1179,7 +1210,8 @@ async function callGitHub(
   all: CofferdamEnv,
   preset: Preset,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  ledger?: ClientLedger
 ): Promise<unknown> {
   if (!PRESET_GITHUB_TOOLS[preset].some((t) => t.name === name)) {
     throw new Error(`No GitHub tool named ${name} for this bot.`)
@@ -1187,6 +1219,15 @@ async function callGitHub(
   const env = presetApp(all, preset)
   if (preset === "security" && isSecurityAlertTool(name)) {
     return callSecurityAlertTool(env, name, args)
+  }
+  // Every Marketing tool is its own, with its own read cut: none falls
+  // through to the wider ones below.
+  if (preset === "marketing") {
+    if (name === "comment" || name === "post_brief") {
+      const heading = protocolHeadingRefusal(str(args, "body") ?? "")
+      if (heading) throw new Error(`Not posted: ${heading}`)
+    }
+    return callMarketingTool(env, name, args, ledger)
   }
   switch (name) {
     case "read_doc": {
@@ -1385,7 +1426,7 @@ async function callGitHub(
       const forbidden = forbiddenLabels(labels, true)
       if (forbidden.length) {
         throw new Error(
-          `${forbidden.join(", ")} belong to the dispatch routine; a bot never sets them.`
+          `${forbidden.join(", ")} belong to the dispatch routine or the founder; a bot never sets them.`
         )
       }
       const issue = await repoApi<Issue>(
@@ -1584,7 +1625,9 @@ export async function callCofferdamTool(
   preset: Preset,
   connectionId: string,
   name: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  /** The hub's record of the Grok Bot's reports, for the Marketing bot. */
+  ledger?: ClientLedger
 ): Promise<unknown> {
   if (!presetHolds(preset, connectionId)) {
     throw new Error("That connection is not available to this bot.")
@@ -1641,7 +1684,7 @@ export async function callCofferdamTool(
     const text = await callLockkeeper(presetLockkeeper(env, preset), name, args)
     return { content: [{ type: "text", text }] }
   }
-  const result = await callGitHub(env, preset, name, args)
+  const result = await callGitHub(env, preset, name, args, ledger)
   return {
     content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
   }

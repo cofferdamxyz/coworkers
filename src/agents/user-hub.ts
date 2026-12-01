@@ -17,19 +17,29 @@ import { generateText } from "ai"
 import webpush from "web-push"
 import { DEFAULT_MODEL_SETTINGS, isModelId } from "@/lib/models"
 import type { ModelSettings, ModelTestResult } from "@/lib/models"
-import { botIdFromLink } from "@/lib/bot-links"
 import { BOT_AVATARS, NEW_BOT_NAME, botInstanceName } from "@/lib/types"
 import { emailDirectory } from "./email-directory"
 // Cofferdam: the preset bots and their deployment connections.
 import { userIdForEmail } from "@/lib/auth"
 import { PRESETS } from "@/cofferdam/config"
 import type { Preset } from "@/cofferdam/config"
-import { isPreset, presetAvatar } from "@/cofferdam/presets"
+import {
+  isIsolated,
+  isPreset,
+  presetAvatar,
+  presetCatalog,
+  skillReaches,
+} from "@/cofferdam/presets"
+import { ClientLedger } from "@/cofferdam/client-ledger"
+import { answerQueue, takeMessage } from "@/cofferdam/outside"
+import { marketingQueueBriefs } from "@/cofferdam/marketing-tools"
+import { githubConfigured } from "@/cofferdam/github-app"
 import {
   callCofferdamTool,
   cofferdamCatalog,
   isCofferdamConnection,
   PRESET_CONNECTIONS,
+  presetApp,
   spendReport,
 } from "@/cofferdam/tools"
 import { SHOP_MCP_URL } from "@/lib/shop"
@@ -64,6 +74,8 @@ import type {
 } from "@/lib/types"
 import * as ops from "@/control/bots"
 import { runAsUser } from "@/control/operations"
+// Cofferdam: grants limited to some bots (decision 0097).
+import { listOf, resolveTarget } from "@/control/scope"
 import type {
   BotSettingsPatch,
   ClientRef,
@@ -71,6 +83,7 @@ import type {
   Delivery,
   FailureCode,
   HubPort,
+  MarketingQueue,
 } from "@/control/operation"
 import type { BotAgent } from "./bot-agent"
 import { demoSeed } from "./demo-seed"
@@ -301,6 +314,8 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
       bot_id TEXT NOT NULL,
       created_at INTEGER NOT NULL
     )`
+    // Cofferdam: outside agents' daily calls and the Grok Bot's reports.
+    this.ledger.init()
     void this.provisionCofferdamBots()
   }
 
@@ -363,6 +378,21 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
     if (this.state.bots.some((b) => b.id === botId && b.avatar !== avatar)) {
       this.patchBot(botId, { avatar })
     }
+  }
+
+  /** Outside agents' calls and the Grok Bot's reports (decision 0097). */
+  #ledger?: ClientLedger
+  private get ledger() {
+    return (this.#ledger ??= new ClientLedger(this.ctx.storage.sql))
+  }
+
+  /** The bot that holds a preset, while it exists. */
+  presetBot(preset: Preset): string | null {
+    const row = this.sql<{ bot_id: string }>`
+      SELECT bot_id FROM cofferdam_presets WHERE preset = ${preset}`[0]
+    return row?.bot_id && this.state.bots.some((b) => b.id === row.bot_id)
+      ? row.bot_id
+      : null
   }
 
   /** The preset a bot holds, if any. RPC for the bot itself. */
@@ -640,9 +670,11 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
     return true
   }
 
-  async readBot(botId: string, limit: number) {
+  async readBot(botId: string, limit: number, forBot = false) {
     const summary = this.state.bots.find((b) => b.id === botId)
     if (!summary) return null
+    // Cofferdam: what an isolated bot is sent stays in its chat.
+    if (forBot && isIsolated(this.presetOf(botId))) return null
     const bot = await this.bot(botId)
     return { name: summary.name, messages: await bot.transcript(limit) }
   }
@@ -806,14 +838,17 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
   /** A skill's record, if this bot may use it. */
   private skillFor(botId: string, name: string) {
     const skill = this.skills.get(name)
-    return skill && (!skill.bots || skill.bots.includes(botId)) ? skill : null
+    // Cofferdam: an isolated bot uses only the skills given to it by name.
+    return skill && skillReaches(this.presetOf(botId), botId, skill.bots)
+      ? skill
+      : null
   }
 
   /** Durable Object RPC: the skills a bot lists before each turn. */
   async skillCatalog(botId: string): Promise<BotSkillCatalog> {
     const skills = this.skills
       .list()
-      .filter((s) => !s.bots || s.bots.includes(botId))
+      .filter((s) => skillReaches(this.presetOf(botId), botId, s.bots))
     return {
       fingerprint: skills.map((s) => `${s.name}:${s.digest}`).join("|"),
       skills: skills.map((s) => ({
@@ -1647,7 +1682,8 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
     const preset = botId ? this.presetOf(botId) : null
     if (preset) {
       const own = cofferdamCatalog(this.env, preset)
-      return { apps: [...apps, ...own.apps], tools: [...tools, ...own.tools] }
+      // Cofferdam: an isolated bot has its own connections only.
+      return presetCatalog(preset, { apps, tools }, own)
     }
     return { apps, tools }
   }
@@ -1698,9 +1734,14 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
         preset,
         connectionId,
         name,
-        args
+        args,
+        this.ledger
       )
       return JSON.parse(JSON.stringify(result)) as unknown
+    }
+    // Cofferdam: an isolated bot calls no shared connection.
+    if (botId && isIsolated(this.presetOf(botId))) {
+      throw new Error("That connection is not available to this bot.")
     }
     if (!this.state.connections.some((c) => c.id === connectionId)) {
       throw new Error("That connection was removed.")
@@ -1980,36 +2021,25 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
     if (found.target.id === fromBotId) {
       return { code: "invalid", error: "A bot cannot message itself" }
     }
+    // Cofferdam: an isolated bot takes no work from the others either, so
+    // nothing of theirs reaches what it writes (decision 0097, rule 2).
+    if (isIsolated(this.presetOf(found.target.id))) {
+      return {
+        code: "denied",
+        error: `${found.target.name} takes no messages or tasks from other bots. Ask the user.`,
+      }
+    }
     return { from, target: found.target }
   }
 
   /** The bot `to` names (link, id or name), if it can take work now. */
   private target(
     to: string,
-    exceptId?: string
+    exceptId?: string,
+    // Cofferdam: the client's grant, which may be limited to some bots.
+    client: Pick<ClientRef, "bots"> = {}
   ): { target: BotSummary } | { code: FailureCode; error: string } {
-    const needle = (botIdFromLink(to) ?? to.trim().replace(/^@/, ""))
-      .trim()
-      .toLowerCase()
-    const target = this.state.bots.find(
-      (b) => b.id === needle || b.name.toLowerCase() === needle
-    )
-    if (!target) {
-      const names = this.state.bots
-        .filter((b) => b.id !== exceptId)
-        .map((b) => `${b.name} (${b.id})`)
-      return {
-        code: "not_found",
-        error: `No bot named "${to}". Available: ${names.join(", ") || "none"}`,
-      }
-    }
-    if (target.paused) {
-      return {
-        code: "paused",
-        error: `${target.name} is paused. Do the work yourself, or ask the user to resume it.`,
-      }
-    }
-    return { target }
+    return resolveTarget(this.state.bots, to, exceptId, client)
   }
 
   // ── Outside agents (MCP clients) ────────────────────────────────────
@@ -2020,12 +2050,24 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
     text: string,
     key: string
   ): Promise<Delivery> {
-    const found = this.target(to)
+    const found = this.target(to, undefined, client)
     if ("error" in found) return { delivered: false, ...found }
     const { target } = found
+    // Cofferdam: the per-client daily cap, and the Grok Bot's report kept as
+    // it arrived, for the Marketing bot's file_report (decision 0097).
+    const taken = takeMessage(
+      this.ledger,
+      client,
+      this.presetOf(target.id),
+      text,
+      key
+    )
+    if ("refused" in taken) {
+      return { delivered: false, code: "rate_limited", error: taken.refused }
+    }
     const bot = await this.bot(target.id)
     await bot.receiveAgentMessage(client.label, text, key)
-    return { delivered: true, to: target.name, botId: target.id }
+    return { delivered: true, to: target.name, botId: target.id, ...taken }
   }
 
   async delegateFromClient(
@@ -2034,6 +2076,14 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
     task: string,
     taskId: string
   ): Promise<Delivery> {
+    // Cofferdam: a task's answer never goes to a limited client.
+    if (listOf(client) !== null) {
+      return {
+        delivered: false,
+        code: "denied",
+        error: "This connection may not hand out tasks.",
+      }
+    }
     const found = this.target(to)
     if ("error" in found) return { delivered: false, ...found }
     const { target } = found
@@ -2065,6 +2115,24 @@ export class UserHub extends Agent<Env, HubState> implements HubPort {
       }
     )
     return { delivered: true, to: target.name, botId: target.id }
+  }
+
+  /**
+   * Cofferdam: the approved briefs for the company Grok Bot, read from GitHub
+   * with the Marketing bot's App, no model turn (decision 0097, rule 5).
+   */
+  async marketingQueue(
+    client: ClientRef
+  ): Promise<MarketingQueue | { code: FailureCode; error: string }> {
+    const app = presetApp(this.env, "marketing")
+    return answerQueue(
+      this.ledger,
+      client,
+      this.presetBot("marketing"),
+      githubConfigured(app)
+        ? () => marketingQueueBriefs(app, this.ledger)
+        : null
+    )
   }
 
   async clientTask(

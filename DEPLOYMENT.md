@@ -789,6 +789,118 @@ straight to `/mcp` was cancelled on the consent page and left three unused
 client registrations here, with no grant. To cut it off: delete the token.
 Workspace runbook `agentic-loop-completion.md` §5; expiry in `renewals.md`.
 
+**12.5 The portal's `coworkers-marketing` entry — founder, Zero Trust, after
+step 13 is done** (workspace decision 0097, rule 4). Grok Bot gets a server
+entry of its own, so its grant is apart from the OS's:
+
+1. Check that the policy `coworkers: grok-bot` is off the `Coworkers` server
+   (decision 0097, Consequences, "Now"); on the `Cofferdam` portal it stays.
+2. **MCP servers** → **Add MCP server**. Name `Coworkers Marketing`, **Server
+   ID** exactly `coworkers-marketing`, **HTTP URL**
+   `https://bots.cofferdam.xyz/mcp`. Access policy: the reusable
+   `coworkers: grok-bot` alone (the OS's session, on `coworkers: people`, then
+   never sees this entry). **OAuth credentials:** Automatic. **Save and connect
+   server** lands on Coworkers' consent page through Access. There:
+   - If the page says it **replaces Cloudflare MCP Portal**, press Cancel and
+     tell the session: the portal reused one client for both entries, and
+     connecting would cut Cofferdam OS off.
+   - **Its name here:** `Grok Bot`, exactly (the name the bot's policy and the
+     report filing know it by). Leaving "Cloudflare MCP Portal" is refused,
+     since the OS's grant has it.
+   - **Which bots may it reach:** Only the ones ticked below, and tick
+     **Marketing** alone. Neither choice is made for you, and "Grok Bot" is
+     refused with any other.
+   - **What may it do:** Work with your bots (Act).
+   - Connect, and wait for **Ready**.
+3. Under that server's tools enable **`marketing_queue`** and **`message_bot`**
+   only. `list_bots` (which names Marketing alone) is offered too: leave it
+   off. `delegate_task`, `task_status`, `read_bot` and the Manage tools are not
+   offered to a limited grant at all.
+4. **Server portals** → `Cofferdam` → add the server `coworkers-marketing`,
+   **Require user auth: Disabled** on its row, as for `coworkers`. The OS's
+   grant pins `server=coworkers`, so its always-approve rule never reaches this
+   entry.
+5. Settings → Connected agents in Coworkers shows two: "Cloudflare MCP Portal ·
+   Works with your bots" and "Grok Bot · Works with your bots · Marketing only".
+   If the first is gone, reconnect the `Coworkers` server in the portal under
+   its own name, every bot, Act. (A reconnection that registers a new client
+   while an older row of the same name stands is refused: disconnect that row
+   first, then connect.)
+6. Test from Grok Bot: `marketing_queue` answers an empty list; `message_bot`
+   to the Ops bot is refused; `message_bot` to Marketing arrives as "Message
+   from Grok Bot", and a text that does not begin with an issue ("#41 …")
+   answers that it was not taken as a report. To cut Grok Bot off: disconnect "Grok Bot" there (at once),
+   or delete the token.
+
+Each connection may call `marketing_queue` 100 times and `message_bot` 50 times
+a UTC day (`CLIENT_CALLS_PER_DAY`); past that a call answers `rate_limited`, a retry included. The
+cap is on every connection, the OS's included, which sends two a day.
+
+## 13. Joint 5: the Marketing bot — founder, after the session's deploy
+
+Built 2026-12-01 (`src/cofferdam/marketing.ts`, `marketing-tools.ts`,
+`outside.ts`, `client-ledger.ts`, `src/control/scope.ts`, `src/mcp/consent.ts`; workspace
+decision 0097, steps (a) and (b)); not deployed. The deploy that carries it
+creates the bot in your hub on the next sign-in, its connection marked
+**failed** until these steps.
+
+**13.1 The GitHub App.** github.com → `cofferdamxyz` → Settings → Developer
+settings → GitHub Apps → New GitHub App:
+
+- **Name:** exactly `Cofferdam Marketing Bot`, so its slug is
+  `cofferdam-marketing-bot`: the queue takes a brief or a report only from
+  `cofferdam-marketing-bot[bot]` (`MARKETING_BOT_LOGIN` in
+  `src/cofferdam/config.ts`). If GitHub gives another slug, tell the session.
+- **Homepage URL:** `https://bots.cofferdam.xyz`. **Webhook:** untick Active.
+- **Repository permissions:** Contents **Read-only** (the fixed path list,
+  enforced in code), Issues **Read and write** (reading `marketing` issues and
+  their events; comments on them), Metadata Read-only. Nothing else: no pull
+  requests, no workflows, no organisation permissions.
+- **Where can this GitHub App be installed:** Only on this account. Create,
+  note the **App ID**, **Generate a private key**.
+- **Install App** → `cofferdamxyz` → Only select repositories → `cofferdam`.
+- **Logo:** Display information → upload
+  `cofferdam-branding/assets/github/bot-marketing-idle-transparent.png`; its
+  badge colour is the brand's `splash-gradient-to`. The picture still shows the
+  colours from before the monochrome brand (decision 0104), as the other bots'
+  do, until it is rendered again.
+
+**13.2 The label.** `marketing:approved` must exist on `cofferdamxyz/cofferdam`.
+Creating it approves nothing; only you applying it to an issue does:
+
+```bash
+gh label create marketing:approved --repo cofferdamxyz/cofferdam --color 000000 --description "The founder approved the issue's newest brief for Grok Bot (decision 0097)"
+```
+
+Apply it yourself, on github.com, after reading the issue's newest brief. A
+label put on by a Claude cloud session as you does not count: GitHub marks it
+as made through an App, and the code refuses that. One put on with your own
+token, such as the Mac's `gh`, cannot be told from yours, so no agent session
+may apply it (`AGENTS.md`). After a brief is changed, deleted or posted again,
+or to have an answered one worked again, take the label off and put it on
+again. A brief edited on GitHub is refused: the bot posts it again. A report
+counts for its issue, so a late one on an older brief ends a newer approval
+too: `queue_state` says so, and the label taken off and on again starts it.
+
+**13.3 The deploy file.** Add `"marketingGithubAppId": "<App ID>"` to
+`coworkers.deploy.json` (or give the id to the session).
+
+**13.4 The key**, in your terminal (the full workspace path, as in 10.3):
+
+```bash
+direnv exec ~/Development/Cofferdam pnpm dlx wrangler@4.95.0 secret put MARKETING_GITHUB_APP_PRIVATE_KEY --name coworkers < ~/Downloads/cofferdam-marketing-bot.*.private-key.pem
+```
+
+```bash
+rm ~/Downloads/cofferdam-marketing-bot.*.private-key.pem
+```
+
+Record the key in the credential inventory (workspace decision 0099,
+`scripts/secrets/inventory.sh set`), as for the other bots' Apps.
+
+**13.5 Deploy again** (the session, on your word), so `MARKETING_GITHUB_APP_ID`
+carries the id. Then the portal's entry (12.5).
+
 ## The Engineering bot
 
 Created by code (`src/cofferdam/engineering.ts`) in the owner's hub on the first
@@ -905,6 +1017,45 @@ sign-in after the deploy that carries it, never by hand:
   2026-11-04):** a daily DevOps report from Cofferdam OS (expiring credentials,
   Worker health and deploys, D1, Hyperdrive and PlanetScale), arriving like the
   Billing review. The bot gets no Cloudflare credential for it.
+
+## The Marketing bot
+
+Created by code (`src/cofferdam/marketing.ts`) in the owner's hub on the first
+sign-in after the deploy that carries it, never by hand (workspace decision
+0097):
+
+- **Reads, cut in code:** issues of `cofferdamxyz/cofferdam` that carry
+  `marketing` and no other lane's label; the Markdown files of
+  `skills/cofferdam-basics/` and `docs/product/`, and `docs/app/ux.md`, with
+  what changed in them (`shipped_changes`: the lines added, nothing else of a
+  commit); no merged pull request and no release notes, which its App cannot
+  read; the
+  brand's files in the public `cofferdam-branding` (no credential); where each
+  approved brief stands (`queue_state`) and Grok Bot's unfiled reports
+  (`open_reports`). A public web page only on an approval card.
+- **Isolated:** no connection but its own, no shared memory or skill (a skill
+  must be given to it by name), no other bot's name or chat; it messages and
+  tasks no bot (floor `bots: "block"`), and none messages, tasks or reads it.
+  It keeps no memory of its own and cannot rename itself, and its note files
+  and routines ask, so nothing it reads can change it unseen. A pipeline you
+  write may still give it a step: do not put another bot's output before it.
+- **Writes, each on an approval card, never in a background turn:**
+  `post_brief` and `comment` (drafts) on `marketing` issues, and `file_report`
+  (a Grok Bot report word for word as it arrived, fenced so nothing in it
+  renders). The approval card shows the whole text, in the chat and on the
+  Desk. A brief takes plain paragraphs, lists, headings and bare addresses
+  only, so GitHub shows you all that Grok Bot gets.
+- **Never:** publishing anywhere, a label (`marketing:approved` is yours), filing
+  or closing an issue, `dispatch`, a repository's source, a shell, scripts, the
+  browser, email, managing bots.
+- **Routines:** "Shipped work", weekdays 10:00 São Paulo, and "Weekly marketing
+  review", Mondays 10:30, both read-only. GitHub sends this Worker no release
+  event, so "on release" is that weekday look at what changed in its documents.
+- **Grok Bot** (12.5) reads approved briefs with `marketing_queue`, with no model
+  turn, and reports with `message_bot`, which begins with the issue ("#41 …"). A
+  brief leaves the queue when its report arrives, or when you take the label
+  off; `queue_state` says why one is not in it.
+- Its connection (`cofferdam-marketing-github`) is listed only to it.
 
 ## Deployments
 

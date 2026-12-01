@@ -197,10 +197,13 @@ import type { Preset } from "@/cofferdam/config"
 import {
   isPreset,
   PRESET_DEFS,
+  isIsolated,
   presetAvatar,
   presetPolicy,
   presetRoutines,
+  removedTools,
   routineKey,
+  sharedContext,
 } from "@/cofferdam/presets"
 import { isCofferdamConnection } from "@/cofferdam/tools"
 
@@ -1361,6 +1364,11 @@ export class BotAgent extends Think<Env, BotState> {
     } catch (err) {
       console.error("Loading bots or apps failed", err)
     }
+    // Cofferdam: an isolated preset's bot is told nothing the bots share.
+    ;({ others, memory: sharedMemory } = sharedContext(this.cofferdamPreset, {
+      others,
+      memory: sharedMemory,
+    }))
     this.#turnStartedAt = Date.now()
     this.#turnActive = true
     this.#lastActivity = Date.now()
@@ -1713,6 +1721,15 @@ export class BotAgent extends Think<Env, BotState> {
         },
       }
     }
+    // Cofferdam: an isolated preset's blocked tools are not there at all, so
+    // no card of theirs (connect_app, request_secret) can be answered either.
+    for (const name of removedTools(
+      this.cofferdamPreset,
+      Object.keys(tools),
+      (tool) => TOOL_CLASS[tool]
+    )) {
+      delete tools[name]
+    }
     // Apply the user's rules: "ask" pauses the call for an approval card.
     // "block" is enforced in beforeToolCall.
     for (const [name, def] of Object.entries(tools)) {
@@ -1929,7 +1946,9 @@ export class BotAgent extends Think<Env, BotState> {
     return {
       hasBot: async (botId) => (await hub()).hasBot(botId),
       listBots: async () => (await hub()).listBots(),
-      readBot: async (botId, limit) => (await hub()).readBot(botId, limit),
+      // Cofferdam: asked by a bot, so an isolated bot's chat is not read.
+      readBot: async (botId, limit) =>
+        (await hub()).readBot(botId, limit, true),
       addBot: async () => (await hub()).addBot(),
       setPaused: async (botId, paused) =>
         (await hub()).setPaused(botId, paused),
@@ -1947,6 +1966,11 @@ export class BotAgent extends Think<Env, BotState> {
       delegateFromClient: async (...args) =>
         (await hub()).delegateFromClient(...args),
       clientTask: async (...args) => (await hub()).clientTask(...args),
+      // Cofferdam: for outside agents only, never a bot.
+      marketingQueue: async () => ({
+        code: "unavailable" as const,
+        error: "For outside agents.",
+      }),
       installedFrom: async (...args) => (await hub()).installedFrom(...args),
     }
   }
@@ -5430,6 +5454,11 @@ export class BotAgent extends Think<Env, BotState> {
   }
 
   private async readWatch(watch: RoutineWatch): Promise<string> {
+    // Cofferdam: a watch runs a page, a command or a script with no card, so
+    // an isolated bot has none, whatever a routine holds.
+    if (isIsolated(this.cofferdamPreset)) {
+      throw new Error("This bot's routines watch nothing.")
+    }
     if ("url" in watch) {
       const url = new URL(watch.url)
       if (url.protocol !== "https:" && url.protocol !== "http:")

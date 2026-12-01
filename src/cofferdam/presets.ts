@@ -5,6 +5,7 @@
  */
 import type {
   ActionClass,
+  AppCatalog,
   BotAvatarKind,
   ProactiveSettings,
   RulePolicy,
@@ -21,6 +22,16 @@ import {
   ENGINEERING_TOOL_RULES,
   engineeringPolicy,
 } from "./engineering"
+import {
+  MARKETING_NAME,
+  MARKETING_PROACTIVE,
+  MARKETING_ROLE,
+  MARKETING_ROUTINE,
+  MARKETING_RULES,
+  MARKETING_TOOL_RULES,
+  MARKETING_WEEKLY_ROUTINE,
+  marketingPolicy,
+} from "./marketing"
 import {
   OPS_NAME,
   OPS_PROACTIVE,
@@ -54,6 +65,11 @@ export interface PresetDef {
   extraRoutines?: Omit<Routine, "id">[]
   /** The policy section, appended last to every turn's instructions. */
   policy: () => string
+  /**
+   * Cut off from what the bots share: no connection but its own, no shared
+   * memory, no list of the other bots (decision 0097, rule 2).
+   */
+  isolated?: boolean
 }
 
 export const PRESET_DEFS: Record<Preset, PresetDef> = {
@@ -85,6 +101,22 @@ export const PRESET_DEFS: Record<Preset, PresetDef> = {
     extraRoutines: [OPS_ZKPASSPORT_ROUTINE],
     policy: opsPolicy,
   },
+  marketing: {
+    name: MARKETING_NAME,
+    role: MARKETING_ROLE,
+    rules: MARKETING_RULES,
+    toolRules: MARKETING_TOOL_RULES,
+    proactive: MARKETING_PROACTIVE,
+    routine: MARKETING_ROUTINE,
+    extraRoutines: [MARKETING_WEEKLY_ROUTINE],
+    policy: marketingPolicy,
+    isolated: true,
+  },
+}
+
+/** Whether this preset's bot is cut off from what the bots share. */
+export function isIsolated(preset: Preset | null): boolean {
+  return preset !== null && PRESET_DEFS[preset].isolated === true
 }
 
 /**
@@ -127,6 +159,56 @@ export function isPreset(value: unknown): value is Preset {
   return (PRESETS as readonly unknown[]).includes(value)
 }
 
+/**
+ * The tools an isolated bot does not have at all: those its floor blocks, so
+ * no card of theirs (connect_app, request_secret) can be answered either.
+ */
+export function removedTools(
+  preset: Preset | null,
+  names: string[],
+  classOf: (name: string) => ActionClass | undefined
+): string[] {
+  if (preset === null || !isIsolated(preset)) return []
+  const { rules, toolRules } = PRESET_DEFS[preset]
+  return names.filter((name) => {
+    const cls = classOf(name)
+    return (
+      toolRules[name] === "block" || (cls !== undefined && rules[cls] === "block")
+    )
+  })
+}
+
+/** What a turn is told of what the bots share: nothing, when isolated. */
+export function sharedContext<B>(
+  preset: Preset | null,
+  shared: { others: B[]; memory: string }
+): { others: B[]; memory: string } {
+  return isIsolated(preset) ? { others: [], memory: "" } : shared
+}
+
+/** The connections a preset's bot sees: its own alone, when isolated. */
+export function presetCatalog(
+  preset: Preset,
+  shared: AppCatalog,
+  own: AppCatalog
+): AppCatalog {
+  return isIsolated(preset)
+    ? own
+    : {
+        apps: [...shared.apps, ...own.apps],
+        tools: [...shared.tools, ...own.tools],
+      }
+}
+
+/** Whether a bot may use a shared skill: an isolated one, only its own. */
+export function skillReaches(
+  preset: Preset | null,
+  botId: string,
+  bots: string[] | null
+) {
+  return bots ? bots.includes(botId) : !isIsolated(preset)
+}
+
 const ORDER: Record<RulePolicy, number> = { allow: 0, ask: 1, block: 2 }
 
 export function stricter(a: RulePolicy, b: RulePolicy): RulePolicy {
@@ -151,6 +233,8 @@ export function presetPolicy(input: {
     return input.deploymentTool.readOnly ? "allow" : "ask"
   }
   const def = PRESET_DEFS[input.preset]
+  // An isolated bot calls no connected app but its own (the hub lists none).
+  if (def.isolated && input.cls === "apps") return "block"
   const own =
     input.tool && def.toolRules[input.tool]
       ? stricter(input.own, def.toolRules[input.tool])

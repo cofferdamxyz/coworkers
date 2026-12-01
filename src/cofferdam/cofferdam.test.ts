@@ -378,6 +378,27 @@ describe("Lockkeeper", () => {
   })
 })
 
+describe("labels", () => {
+  it("are checked in the case GitHub compares them in, so none slips the gates", async () => {
+    // Refused before anything is read: the label is the routine's or the founder's.
+    for (const label of ["Dispatched", "WAITING", "Marketing:Approved"]) {
+      await expect(
+        callCofferdamTool({}, "engineering", GITHUB_CONNECTION, "add_labels", {
+          number: 1,
+          labels: [label],
+        })
+      ).rejects.toThrow(/never sets them/)
+    }
+    await expect(
+      callCofferdamTool({}, "engineering", GITHUB_CONNECTION, "create_issue", {
+        title: "x",
+        body: "y",
+        labels: ["engineering", "Dispatch"],
+      })
+    ).rejects.toThrow(/cannot carry dispatch/)
+  })
+})
+
 describe("Engineering tool floor", () => {
   it("asks before the bot writes a skill or an app into itself", () => {
     expect(
@@ -923,7 +944,7 @@ describe("Security bot", () => {
 
   it("is a preset with the same floor as Engineering", () => {
     expect(isPreset("security")).toBe(true)
-    expect(isPreset("marketing")).toBe(false)
+    expect(isPreset("sales")).toBe(false)
     expect(SECURITY_RULES).toEqual(ENGINEERING_RULES)
     expect(PRESET_DEFS.security.name).toBe("Security")
     expect(

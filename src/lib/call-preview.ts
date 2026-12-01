@@ -43,7 +43,9 @@ export type CallPreview =
 type Input = Record<string, unknown>
 
 const LONG_AT = 90
-const MAX_BLOCK = 2000
+// Cofferdam: the founder sees the whole of a brief, a draft or a report before
+// approving it (src/cofferdam/marketing-tools.ts, 8,000 characters at most).
+const MAX_BLOCK = 8_000
 
 const LABELS: Record<string, string> = {
   to: "To",

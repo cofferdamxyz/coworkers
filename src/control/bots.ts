@@ -6,6 +6,8 @@ import type { ActionClass } from "@/lib/types"
 import { capRules, rulesOf, settingsCeiling } from "./access"
 import { defineOperation, fail } from "./operation"
 import type { Caller } from "./operation"
+// Cofferdam: grants limited to some bots (decision 0097).
+import { SCOPED_MESSAGE_MAX, botList, listOf } from "./scope"
 
 /** Files one message_bot or delegate_task call can carry. */
 export const MAX_BOT_FILES = 10
@@ -175,15 +177,28 @@ export const messageBotFromClient = defineOperation({
   effect: "write",
   idempotent: true,
   callers: ["client"],
+  // Cofferdam: only a bot of its list.
+  scope: { to: (input) => input.to },
   async run({ caller, hub }, { to, message, clientRequestId }) {
     if (caller.kind !== "client")
       return fail("unavailable", "For outside agents.")
+    if (listOf(caller) !== null && message.length > SCOPED_MESSAGE_MAX) {
+      return fail(
+        "invalid",
+        `The message is over ${SCOPED_MESSAGE_MAX} characters; say it shorter.`
+      )
+    }
     // Cofferdam: the text is part of the key, so only an exact retry (same id,
     // same message) is dropped; an id reused for a new message still delivers.
     const key = `client:${caller.clientId}:${clientRequestId}:${await textKey(message)}`
     const sent = await hub.messageFromClient(caller, to, message, key)
     if (!sent.delivered) return fail(sent.code, sent.error)
-    return { delivered: true, to: sent.to, link: botLink(sent.botId) }
+    return {
+      delivered: true,
+      to: sent.to,
+      link: botLink(sent.botId),
+      ...(sent.note ? { note: sent.note } : {}),
+    }
   },
 })
 
@@ -205,6 +220,8 @@ export const delegateTaskFromClient = defineOperation({
   level: "act",
   effect: "write",
   callers: ["client"],
+  // Cofferdam: no scope, so never for a limited client: a task's answer goes
+  // back to it, and no answer of ours does (decision 0097, rule 4).
   async run({ caller, hub, requestId }, { to, task, clientRequestId }) {
     if (caller.kind !== "client")
       return fail("unavailable", "For outside agents.")
@@ -255,6 +272,26 @@ export const taskStatus = defineOperation({
       ...(row.result !== null ? { result: row.result } : {}),
       ...(row.error !== null ? { error: row.error } : {}),
     }
+  },
+})
+
+/** Cofferdam: the company Grok Bot's one read (decision 0097, rule 5). */
+export const marketingQueue = defineOperation({
+  name: "marketing_queue",
+  description:
+    "The marketing briefs the founder approved that have no report yet, each with its issue number and text. Reads only. Do a brief's work, then report it with one message_bot to the Marketing bot that begins with the issue, as in #41.",
+  input: z.object({}),
+  level: "read",
+  effect: "read",
+  callers: ["client"],
+  // The hub answers only a list that holds the Marketing bot.
+  scope: "self",
+  scopedOnly: true,
+  async run({ caller, hub }) {
+    if (caller.kind !== "client" || listOf(caller) === null)
+      return fail("unavailable", "For a connection limited to some bots.")
+    const queue = await hub.marketingQueue(caller)
+    return "code" in queue ? fail(queue.code, queue.error) : queue
   },
 })
 
@@ -321,8 +358,13 @@ export const listBots = defineOperation({
   input: z.object({}),
   level: "read",
   effect: "read",
-  async run({ hub }) {
-    const bots = await hub.listBots()
+  // Cofferdam: a limited client sees its bots only.
+  scope: "self",
+  async run({ caller, hub }) {
+    const list = botList(caller)
+    const bots = (await hub.listBots()).filter(
+      (b) => list === null || list.includes(b.id)
+    )
     return {
       bots: bots.map((b) => ({
         name: b.name,

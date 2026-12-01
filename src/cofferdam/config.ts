@@ -59,6 +59,30 @@ export const OPS_ISSUE = 14
 export const BOT_BUDGET_PER_DAY_USD = 8
 export const GATEWAY_BUDGET_PER_MONTH_USD = 250
 
+/** The Marketing bot's lane label: it reads and comments only on issues that carry it. */
+export const MARKETING_LABEL = "marketing"
+/** The standing marketing issue ("Marketing daily review - DO NOT CLOSE"). */
+export const MARKETING_ISSUE = 12
+/**
+ * Decision 0097, rule 5: a brief goes to the company Grok Bot only while its
+ * issue carries this label, last applied by the founder's login and not through a GitHub App,
+ * which is read from the issue's events. No bot applies it.
+ */
+export const MARKETING_APPROVED_LABEL = "marketing:approved"
+export const FOUNDER_LOGIN = "CofferdamDev"
+/** The Marketing bot's App, as GitHub signs its comments. */
+export const MARKETING_BOT_LOGIN = "cofferdam-marketing-bot[bot]"
+
+/** The label the founder gives the company Grok Bot's grant at consent. */
+export const GROK_LABEL = "Grok Bot"
+/** Longest report kept and filed. */
+export const GROK_REPORT_MAX = 8_000
+/** An outside agent's calls per UTC day, per connection: a backstop. */
+export const CLIENT_CALLS_PER_DAY = {
+  marketing_queue: 100,
+  message_bot: 50,
+} as const
+
 /** People whose request is `explicit` in the admission table (§4). */
 export const LISTED_PEOPLE = ["CofferdamDev"] as const
 
@@ -71,6 +95,7 @@ export const LISTED_BOTS = [
   "cofferdam-engineering-bot[bot]",
   "cofferdam-security-bot[bot]",
   "cofferdam-ops-bot[bot]",
+  "cofferdam-marketing-bot[bot]",
 ] as const
 
 /** Lockkeeper's MCP tools a preset bot may call: reads only. */
@@ -109,5 +134,5 @@ export const REPOSITORIES = [
 ] as const
 
 /** The bots defined by this fork rather than by a person in the UI. */
-export const PRESETS = ["engineering", "security", "ops"] as const
+export const PRESETS = ["engineering", "security", "ops", "marketing"] as const
 export type Preset = (typeof PRESETS)[number]

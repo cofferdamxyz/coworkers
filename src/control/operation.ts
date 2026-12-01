@@ -32,6 +32,15 @@ export interface Operation<I = unknown, O = unknown> {
   idempotent?: boolean
   /** Who may call it at all. Absent: anyone with the level. */
   callers?: Caller["kind"][]
+  /**
+   * Cofferdam: how it keeps to the bots a client's grant is limited to
+   * (workspace decision 0097, ./scope.ts). `to` names the one bot the input
+   * acts on, checked before `run`; "self" means `run` filters by itself.
+   * Absent: refused to a limited client.
+   */
+  scope?: { to: (input: I) => string } | "self"
+  /** Cofferdam: only for a client whose grant is limited to some bots. */
+  scopedOnly?: boolean
   /** The rule that governs it when a bot calls it. Absent: always allowed. */
   actionClass?: ActionClass
   /** Refuses input that would give more than the caller has. */
@@ -71,7 +80,14 @@ export type Caller =
       /** A background turn: nobody is there to approve. */
       background: boolean
     }
-  | { kind: "client"; clientId: string; label: string; level: AccessLevel }
+  | {
+      kind: "client"
+      clientId: string
+      label: string
+      level: AccessLevel
+      /** Cofferdam: the bots the grant is limited to. Absent: every bot. */
+      bots?: readonly string[]
+    }
 
 export function levelOf(caller: Caller): AccessLevel {
   return caller.kind === "user" ? "manage" : caller.level
@@ -139,6 +155,10 @@ export interface HubPort {
   ): Promise<Delivery>
   /** A task an outside agent handed out. Null when it is not that agent's. */
   clientTask(clientId: string, taskId: string): Promise<ClientTask | null>
+  /** Cofferdam: approved briefs for a client limited to the Marketing bot (decision 0097). */
+  marketingQueue(
+    client: ClientRef
+  ): Promise<MarketingQueue | { code: FailureCode; error: string }>
   /** Skills from this source that this bot may use. */
   installedFrom(botId: string, source: string): Promise<string[]>
 }
@@ -146,6 +166,14 @@ export interface HubPort {
 export interface ClientRef {
   clientId: string
   label: string
+  /** Cofferdam: the bots its grant is limited to. Absent: every bot. */
+  bots?: readonly string[]
+}
+
+/** Cofferdam: the approved briefs that have no report yet (decision 0097). */
+export interface MarketingQueue {
+  briefs: { issue: number; approvedAt: string; brief: string }[]
+  note: string
 }
 
 export interface ClientTask {
@@ -160,7 +188,8 @@ export interface ClientTask {
 }
 
 export type Delivery =
-  | { delivered: true; to: string; botId: string }
+  // Cofferdam: `note` tells a limited client what its message was taken for.
+  | { delivered: true; to: string; botId: string; note?: string }
   | { delivered: false; code: FailureCode; error: string }
 
 /** The calling bot's side of bot-to-bot work. */
@@ -203,6 +232,8 @@ export type FailureCode =
   | "ceiling"
   | "invalid"
   | "hop_limit"
+  // Cofferdam: the per-client daily cap (decision 0097).
+  | "rate_limited"
   | "unavailable"
 
 /** Expected refusals come back as results the model can read, not as throws. */

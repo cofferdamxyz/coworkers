@@ -2,12 +2,11 @@ import { createMcpHandler } from "agents/mcp/server"
 import { McpServer } from "@modelcontextprotocol/server"
 import type { OAuthResourceContext } from "@cloudflare/workers-oauth-provider"
 import { runOperation } from "@/control/access"
-import { LEVEL_RANK, isFailure } from "@/control/operation"
+import { isFailure } from "@/control/operation"
 import type { Caller, HubPort } from "@/control/operation"
 import { visibleTo } from "@/control/operations"
-import type { AccessLevel } from "@/lib/types"
 import type { UserHub } from "@/agents/user-hub"
-import { levelOfScopes } from "./scopes"
+import { callerOf } from "./scopes"
 import type { McpProps } from "./scopes"
 
 /**
@@ -21,16 +20,8 @@ export async function serveMcp(
   ctx: OAuthResourceContext<McpProps>
 ) {
   const { props, auth } = ctx
-  // The token can carry less than the grant (a client may narrow scopes).
-  const tokenLevel = levelOfScopes(auth.scope) ?? "read"
-  const level: AccessLevel =
-    LEVEL_RANK[tokenLevel] < LEVEL_RANK[props.level] ? tokenLevel : props.level
-  const caller: Caller = {
-    kind: "client",
-    clientId: auth.clientId ?? "unknown",
-    label: props.label,
-    level,
-  }
+  // Cofferdam: built in one tested place, bot list included.
+  const caller = callerOf(props, auth)
   const hub = hubPort(env, props.userId)
   const handler = createMcpHandler(() => toolServer(caller, hub), {
     route: "/mcp",
@@ -94,6 +85,7 @@ function hubPort(env: Env, userId: string): HubPort {
     messageFromClient: (...args) => hub().messageFromClient(...args),
     delegateFromClient: (...args) => hub().delegateFromClient(...args),
     clientTask: (...args) => hub().clientTask(...args),
+    marketingQueue: (...args) => hub().marketingQueue(...args),
     installedFrom: (...args) => hub().installedFrom(...args),
   }
 }

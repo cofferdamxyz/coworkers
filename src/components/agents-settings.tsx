@@ -113,7 +113,10 @@ export function AgentsSettings() {
               key={agent.grantId}
               icon={<PlugsConnectedIcon size={14} />}
               label={agent.label}
-              detail={`${LEVEL_LABELS[agent.level]} · since ${new Date(
+              detail={`${LEVEL_LABELS[agent.level]}${
+                // Cofferdam: a grant limited to some bots names them.
+                agent.bots ? ` · ${agent.bots.join(", ")} only` : ""
+              } · since ${new Date(
                 agent.connectedAt
               ).toLocaleDateString([], { day: "numeric", month: "short" })}`}
             >

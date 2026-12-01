@@ -117,7 +117,7 @@ export type OnScriptApproval = (
   all?: boolean
 ) => Promise<void>
 
-/** Hostname of an absolute http(s) link, for its favicon. */
+/** Hostname of an absolute http(s) link. */
 function linkHost(href: string | undefined) {
   if (!href || !/^https?:\/\//i.test(href)) return null
   try {
@@ -125,21 +125,6 @@ function linkHost(href: string | undefined) {
   } catch {
     return null
   }
-}
-
-function Favicon({ host }: { host: string }) {
-  const [failed, setFailed] = useState(false)
-  if (failed) return null
-  return (
-    <img
-      src={`https://www.google.com/s2/favicons?domain=${encodeURIComponent(host)}&sz=32`}
-      alt=""
-      aria-hidden="true"
-      loading="lazy"
-      onError={() => setFailed(true)}
-      className="mr-1 inline-block size-[1em] rounded-[3px] align-[-0.125em]"
-    />
-  )
 }
 
 const PROSE = [
@@ -170,6 +155,10 @@ function urlTransform(url: string) {
  * faces in mention chips).
  */
 const PROSE_COMPONENTS: Components = {
+  // Cofferdam: opening a chat fetches nothing a reply points to, which would
+  // take what the bot read with it (decision 0097): an image is its name, and
+  // a link has no favicon, which asked Google about its host.
+  img: ({ alt }) => <span>{alt || "Image"}</span>,
   a: ({ node: _node, href, children, ...props }) => {
     const botId = botIdFromLink(href)
     if (botId) {
@@ -181,7 +170,6 @@ const PROSE_COMPONENTS: Components = {
         />
       )
     }
-    const host = linkHost(href)
     return (
       <a
         {...props}
@@ -190,7 +178,6 @@ const PROSE_COMPONENTS: Components = {
         rel="noreferrer noopener"
         className="font-medium text-kumo-link decoration-1 underline-offset-2 hover:underline"
       >
-        {host ? <Favicon host={host} /> : null}
         {children}
       </a>
     )
