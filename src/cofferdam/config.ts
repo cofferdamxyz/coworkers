@@ -91,8 +91,8 @@ export const DISPATCH_BRANCH = /^claude\/(\d+)-/
 /**
  * The repositories Lockkeeper watches, for the bots' `repo` arguments, and the
  * only ones the Security bot reads alerts from. Ruled future additions
- * (DEPLOYMENT.md step 10): self, cofferdam-footage, cofferdam-prover,
- * enterprise-contracts. Add one here before installing the Security App on it.
+ * (DEPLOYMENT.md step 10): self, cofferdam-footage. Add one here before
+ * installing the Security App on it.
  */
 export const REPOSITORIES = [
   "cofferdam",

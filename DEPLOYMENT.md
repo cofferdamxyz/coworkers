@@ -525,9 +525,9 @@ settings → GitHub Apps → New GitHub App:
   repository and one permission, and its issue tools reach `cofferdam` only, so
   an issue on a public product repository is refused in code.
 - **Future additions, ruled 2026-11-03:** `self` (public fork of Self.xyz),
-  `cofferdam-footage` (private), `cofferdam-prover` (public) and
-  `enterprise-contracts` (private, the `base-contracts` submodule). Each one
-  goes into `REPOSITORIES` in `src/cofferdam/config.ts` first, in a reviewed
+  `cofferdam-footage` (private), and two since archived: `cofferdam-prover`
+  (2026-11-07) and `enterprise-contracts` (merged into `base-contracts`,
+  workspace decision 0109). Each one left goes into `REPOSITORIES` in `src/cofferdam/config.ts` first, in a reviewed
   commit, and is deployed; then it is added to this installation. In that
   order, because the bot refuses a repository missing from the list, and the
   list is also what the bots ask Lockkeeper about, so Lockkeeper should watch
