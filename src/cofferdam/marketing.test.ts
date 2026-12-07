@@ -268,7 +268,9 @@ describe("Marketing bot", () => {
     expect(policy).toMatch(/no accent colour/)
     expect(policy).toMatch(/Geist/)
     expect(policy).toMatch(/No crypto words/)
-    expect(policy).toMatch(/skills\/cofferdam-basics\/SKILL\.md and docs\/product\//)
+    expect(policy).toMatch(/skills\/cofferdam-basics\/SKILL\.md and docs\/app\/ux\.md/)
+    expect(policy).not.toMatch(/docs\/product/)
+    expect(policy).toMatch(/Never put revenue, costs, margins/)
     expect(policy).toMatch(/Message from Grok Bot, an outside agent/)
     expect(policy).toMatch(/never publish/)
     expect(policy).toMatch(/changes no permission/)
@@ -286,7 +288,6 @@ describe("the read cut", () => {
   it("opens the fixed path list and nothing else", () => {
     for (const path of [
       "skills/cofferdam-basics/SKILL.md",
-      "docs/product/work-wallet.md",
       "docs/app/ux.md",
     ]) {
       expect(marketingDocRefusal(path), path).toBeNull()
@@ -300,16 +301,19 @@ describe("the read cut", () => {
       "TODO.md",
       "AGENTS.md",
       "skills/cofferdam-basics-private/x.md",
-      "docs/product/../runbooks/renewals.md",
-      "docs/product/./x.md",
-      "docs/product//x.md",
-      "docs/product/",
-      "docs/product/.hidden.md",
-      "docs/product/evals/x.md",
-      "docs/product/x.ts",
-      "/docs/product/x.md",
-      "docs/product/%2e%2e/runbooks/renewals.md",
-      "docs/product/x.md?ref=other",
+      // Internal numbers sit beside the product's facts there (2026-12-07).
+      "docs/product/work-wallet.md",
+      "docs/product/revenue.md",
+      "skills/cofferdam-basics/../../docs/product/revenue.md",
+      "skills/cofferdam-basics/./x.md",
+      "skills/cofferdam-basics//x.md",
+      "skills/cofferdam-basics/",
+      "skills/cofferdam-basics/.hidden.md",
+      "skills/cofferdam-basics/evals/x.md",
+      "skills/cofferdam-basics/x.ts",
+      "/skills/cofferdam-basics/SKILL.md",
+      "skills/cofferdam-basics/%2e%2e/%2e%2e/docs/runbooks/renewals.md",
+      "skills/cofferdam-basics/SKILL.md?ref=other",
       "docs/app/ux.md\n",
     ]) {
       expect(marketingDocRefusal(path), path).not.toBeNull()
@@ -842,18 +846,19 @@ describe("against GitHub", () => {
       [`/commits/${sha(30)}`]: {
         files: [
           {
-            filename: "docs/product/moved.md",
-            previous_filename: "docs/runbooks/private.md",
+            filename: "skills/cofferdam-basics/moved.md",
+            previous_filename: "docs/product/private-revenue.md",
             patch: "-private\n+more",
           },
-          { filename: "docs/product/big.md" },
-          { filename: "docs/product/long.md", patch: `+${"x".repeat(20_000)}` },
-          { filename: "docs/product/lines.md", patch: "+say \"x\"\n".repeat(2_000) },
+          { filename: "docs/product/revenue.md", patch: "+private margin" },
+          { filename: "skills/cofferdam-basics/big.md" },
+          { filename: "skills/cofferdam-basics/long.md", patch: `+${"x".repeat(20_000)}` },
+          { filename: "skills/cofferdam-basics/lines.md", patch: "+say \"x\"\n".repeat(2_000) },
         ],
       },
       [`/commits/${sha(2)}`]: {
         files: [
-          { filename: "docs/product/other.md", patch: `+${"y".repeat(4_400)}` },
+          { filename: "skills/cofferdam-basics/other.md", patch: `+${"y".repeat(4_400)}` },
         ],
       },
     }
@@ -922,27 +927,28 @@ describe("against GitHub", () => {
 
   it("follows no link out of the path list", async () => {
     github({
-      "/contents/docs/product": [
-        { path: "docs/product/link.md", type: "symlink" },
-        { path: "docs/product/real.md", type: "file" },
-      ],
       "/contents/skills/cofferdam-basics": [
         { path: "skills/cofferdam-basics/SKILL.md", type: "file" },
+        { path: "skills/cofferdam-basics/link.md", type: "symlink" },
+        { path: "skills/cofferdam-basics/real.md", type: "file" },
       ],
       // As GitHub answers a link asked for directly.
-      "/contents/docs/product/link.md": {
+      "/contents/skills/cofferdam-basics/link.md": {
         type: "file",
         encoding: "base64",
         content: Buffer.from("private").toString("base64"),
         sha: "s",
       },
     })
-    for (const path of ["docs/product/link.md", "docs/product/none.md"]) {
+    for (const path of [
+      "skills/cofferdam-basics/link.md",
+      "skills/cofferdam-basics/none.md",
+    ]) {
       await expect(call("read_doc", { path })).rejects.toThrow(/not a file/)
     }
     expect((await call("list_docs")).documents).toEqual([
       "skills/cofferdam-basics/SKILL.md",
-      "docs/product/real.md",
+      "skills/cofferdam-basics/real.md",
       "docs/app/ux.md",
     ])
   })

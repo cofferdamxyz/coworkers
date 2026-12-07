@@ -1026,7 +1026,8 @@ sign-in after the deploy that carries it, never by hand (workspace decision
 
 - **Reads, cut in code:** issues of `cofferdamxyz/cofferdam` that carry
   `marketing` and no other lane's label; the Markdown files of
-  `skills/cofferdam-basics/` and `docs/product/`, and `docs/app/ux.md`, with
+  `skills/cofferdam-basics/`, and `docs/app/ux.md` (not `docs/product/`, which
+  holds internal numbers beside the product's facts; narrowed 2026-12-07), with
   what changed in them (`shipped_changes`: the lines added, nothing else of a
   commit); no merged pull request and no release notes, which its App cannot
   read; the

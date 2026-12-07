@@ -69,7 +69,8 @@ and the rest of this file (below the line) is upstream's own guide.
   never ZKPassport's code. Marketing (`marketing.ts`, `marketing-tools.ts`; workspace
   decision 0097): its own App; reads cut in code to `marketing` issues no other lane
   shares (`marketingIssueRefusal`), the Markdown files of `skills/cofferdam-basics/` and
-  `docs/product/` and `docs/app/ux.md` (`marketingDocRefusal`, no link followed;
+  `docs/app/ux.md` (`marketingDocRefusal`, no link followed; never `docs/product/`, whose
+  internal numbers sit beside the product's facts, the founder, 2026-12-07;
   `shipped_changes` gives the lines added to those files alone, never a commit's message)
   and fixed paths of the public brand repository; every answer is a part the model sees
   whole (`ANSWER_MAX`, measured as `agents/guards.ts` does). Three writes,
@@ -170,7 +171,10 @@ and the rest of this file (below the line) is upstream's own guide.
   `.envrc`. Access values, the owner email and the GitHub App id live in the
   ignored `coworkers.deploy.json`. One resource id is committed on purpose: the
   `credentials-inventory` KV namespace id in `cloudflare.config.ts` (not a secret,
-  not an account id; the repository is private). Secrets enter only through
+  not an account id). The repository is **public** on GitHub, as a fork of a public
+  repository must be: nothing committed here, `DEPLOYMENT.md` included, may hold a
+  secret, a customer's or person's data, or a figure the company keeps internal.
+  Secrets enter only through
   `wrangler secret put` run by the founder (`DEPLOYMENT.md`), never a file in
   this tree, the chat or a command argument. Model provider keys live on the AI
   Gateway as Provider Keys, not on the Worker.
