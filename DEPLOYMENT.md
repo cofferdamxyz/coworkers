@@ -840,7 +840,7 @@ cap is on every connection, the OS's included, which sends two a day.
 
 Built 2026-12-01 (`src/cofferdam/marketing.ts`, `marketing-tools.ts`,
 `outside.ts`, `client-ledger.ts`, `src/control/scope.ts`, `src/mcp/consent.ts`; workspace
-decision 0097, steps (a) and (b)); not deployed. The deploy that carries it
+decision 0097, steps (a) and (b)); **deployed 2026-12-07** as `61062f16` (from `cdfec55`, read cut narrowed). That deploy
 creates the bot in your hub on the next sign-in, its connection marked
 **failed** until these steps.
 
@@ -1067,3 +1067,4 @@ sign-in after the deploy that carries it, never by hand (workspace decision
 | 2026-11-20 | `e91112a` | `62a38454-03cb-4856-abd1-81b0e500969b` | The chat thread's rendering: memoised rows (a streamed chunk re-renders only the reply being written), off-screen rows skipped with `content-visibility: auto`, code blocks highlighted once they stop streaming. From the Mac, `scripts/cofferdam-deploy.ts`. |
 | 2026-11-20 | `940b4b2` | `afc97208-69dd-4eb9-a6fc-acff5f8b8291` | Robot heads off screen stop animating, and the 16 px heads inline in chat are drawn once and kept still (the Ops chat's 54 heads cost 100 to 400 ms a frame on a Pixel 10). Three earlier attempts failed uploading the Worker through ProtonVPN; this one went through without it. From the Mac, `scripts/cofferdam-deploy.ts`. |
 | 2026-11-26 | `15174d4` | `285f4e23-0042-4c6f-b53f-40056f06e481` | The Ops bot reads the credential inventory's export (workspace decision 0099): the KV binding `CREDENTIALS_INVENTORY` (namespace `credentials-inventory`), the connection `cofferdam-ops-credentials` with `credentials_due` and `credentials_inventory`, both read-only, and the weekday check-in naming due credentials. Also carries `782ecef` (the preset bots wear the brand's faces). Deployed by the founder from the Mac. |
+| 2026-12-07 | `cdfec55` | `61062f16-8ef2-4326-baad-2e4f8d305ca2` | The Marketing bot and grants limited to some bots (workspace decision 0097, steps (a) and (b), `50d40d9`), with its read cut narrowed to `skills/cofferdam-basics/` and `docs/app/ux.md` (`cdfec55`). The bot is created in the owner's hub on the next sign-in, its GitHub connection **failed** until step 13; `MARKETING_GITHUB_APP_ID` is empty until 13.3. Also carries `5e0699d` (comments only). Checked after: `/` redirects to Access, `/mcp` without a token answers 401. From the Mac, `scripts/cofferdam-deploy.ts`, on the founder's word ("Deploy it"). |
