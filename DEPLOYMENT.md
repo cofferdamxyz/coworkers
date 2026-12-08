@@ -866,6 +866,11 @@ settings → GitHub Apps → New GitHub App:
   colours from before the monochrome brand (decision 0104), as the other bots'
   do, until it is rendered again.
 
+**Progress 2026-12-08:** the App exists (App ID 6116973, badge colour
+`141518`); its id is in `coworkers.deploy.json`. Left: the slug confirmed as
+`cofferdam-marketing-bot`, the installation on `cofferdam`, the label, the key,
+and a deploy so `MARKETING_GITHUB_APP_ID` carries the id.
+
 **13.2 The label.** `marketing:approved` must exist on `cofferdamxyz/cofferdam`.
 Creating it approves nothing; only you applying it to an issue does:
 
