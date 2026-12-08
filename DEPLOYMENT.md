@@ -610,9 +610,10 @@ Mono, and Geist Serif, which the fork does not load). The last three are
 cofferdam-branding's `dist/pages/brand.generated.css`,
 `dist/bots/bot-looks.generated.ts` and `fonts/` copied byte for byte; never
 edit them. `bot-looks.generated.ts` is each company bot's face (`bots` in
-cofferdam-branding's `tokens/brand.json`; greyscale since tokens v9, while the
-GitHub Apps' pictures in `assets/github/` are still the earlier colours until
-cofferdam-branding renders them again): the UserHub gives each preset bot its own on every start
+cofferdam-branding's `tokens/brand.json`, a colour each, the founder's exception
+to the monochrome brand on 2026-12-08: Engineering blue, Ops green, Security
+yellow, Marketing red, the same looks as the GitHub Apps' pictures in
+`assets/github/`): the UserHub gives each preset bot its own on every start
 (`givePresetFace`), so a bot provisioned with an upstream look changes over on
 the first start after a deploy; messages it sent before keep the look they
 were stamped with. A brand change arrives from cofferdam-branding on the
@@ -862,9 +863,9 @@ settings → GitHub Apps → New GitHub App:
 - **Install App** → `cofferdamxyz` → Only select repositories → `cofferdam`.
 - **Logo:** Display information → upload
   `cofferdam-branding/assets/github/bot-marketing-idle-transparent.png`; its
-  badge colour is the brand's `splash-gradient-to`. The picture still shows the
-  colours from before the monochrome brand (decision 0104), as the other bots'
-  do, until it is rendered again.
+  badge colour is the brand's `splash-gradient-to`. The pictures were rendered
+  again on 2026-12-08 in each bot's colour (Marketing red); upload the new
+  `bot-<bot>-idle-transparent.png` to the Engineering, Security and Ops Apps too.
 
 **Progress 2026-12-08:** the App exists (App ID 6116973, badge colour
 `141518`); its id is in `coworkers.deploy.json`. Checked from CofferdamDev's
