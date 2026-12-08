@@ -834,6 +834,27 @@ entry of its own, so its grant is apart from the OS's:
    answers that it was not taken as a report. To cut Grok Bot off: disconnect "Grok Bot" there (at once),
    or delete the token.
 
+**Done 2026-12-08** (the founder in the dashboard, checked through the API):
+the policy `coworkers: grok-bot` came off the `Coworkers` server, whose only
+policy is `coworkers: people`; the server `coworkers-marketing` ("Coworkers
+Marketing", Gateway routing off) carries `coworkers: grok-bot` alone and is on
+the `Cofferdam` portal with Require user auth off, `marketing_queue` and
+`message_bot` on and `list_bots` off. The token's secret was rotated the same
+night (version 2, the old one void at once; the Client ID stays), because the
+first secret lived only in Grok Bot's deleted connector. Grok Bot then listed
+`coworkers-marketing_marketing_queue`, `coworkers-marketing_message_bot` and the
+portal's own `portal_*` tools; `marketing_queue` answered `briefs: []`; a message
+to Ops was refused by Grok Bot's own rules before any call; a message to
+Marketing arrived as "Message from Grok Bot". **The portal registers one OAuth
+client for all of its server entries:** the first consent of this entry kept
+the pre-filled "Cloudflare MCP Portal", which the page let through because the
+OS's grant is the same client's, so Grok Bot's messages read as the OS's until
+the founder disconnected that row and consented again as "Grok Bot". The OS's
+grant was not replaced (its resource differs). Since then the consent page
+refuses that name to any grant limited to some bots (`portalRefusal`). The two
+grants of one client still keep separate daily caps, which are counted by
+client and name.
+
 Each connection may call `marketing_queue` 100 times and `message_bot` 50 times
 a UTC day (`CLIENT_CALLS_PER_DAY`); past that a call answers `rate_limited`, a retry included. The
 cap is on every connection, the OS's included, which sends two a day.

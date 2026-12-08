@@ -104,7 +104,8 @@ and the rest of this file (below the line) is upstream's own guide.
   `task_status` and every Manage operation are refused, and Manage is cut to Act at
   consent. The label is the founder's, plain ASCII, and refused when another client's
   grant has one that reads alike; "Grok Bot" goes only to a grant of the Marketing bot
-  alone; neither reach is pre-selected, and a form that fails grants nothing. Tests in `access.test.ts`,
+  alone, and "Cloudflare MCP Portal" never to a limited grant, even from the OS's own
+  client (`portalRefusal`: the portal registers one client for all its server entries); neither reach is pre-selected, and a form that fails grants nothing. Tests in `access.test.ts`,
   `src/mcp/consent.test.ts` and `src/mcp/oauth.test.ts` (the real OAuth library).
 - `src/cofferdam/brand/`: the Cofferdam brand over upstream's theme tokens
   (`docs/theming.md`). `brand.generated.css`, `bot-looks.generated.ts` (the

@@ -6,6 +6,7 @@ import {
   grokRefusal,
   labelRefusal,
   looksLikePortal,
+  portalRefusal,
   replacedLabels,
   suggestedLabel,
 } from "./consent"
@@ -74,6 +75,15 @@ describe("the names a policy trusts", () => {
     ] as [string, string[] | undefined, string | null][]) {
       expect(grokRefusal(label, list, marketing), label).not.toBeNull()
     }
+  })
+
+  it("never give the portal's name to a grant limited to some bots", () => {
+    for (const label of ["Cloudflare MCP Portal", "cloudflare mcp portaI"]) {
+      expect(portalRefusal(label, ["m1"])).toMatch(/name of its own/)
+      expect(portalRefusal(label, [])).toMatch(/name of its own/)
+    }
+    expect(portalRefusal("Cloudflare MCP Portal", undefined)).toBeNull()
+    expect(portalRefusal("Grok Bot", ["m1"])).toBeNull()
   })
 
   it("say when a name passes for the portal's", () => {

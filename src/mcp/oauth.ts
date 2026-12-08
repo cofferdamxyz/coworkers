@@ -18,6 +18,7 @@ import {
   botsFrom,
   cappedLevel,
   grokRefusal,
+  portalRefusal,
   labelRefusal,
   looksLikePortal,
   replacedLabels,
@@ -176,6 +177,7 @@ async function authorize(
         "error" in reach
           ? reach.error
           : (labelRefusal(label, details.clientId, grants) ??
+            portalRefusal(label, limited) ??
             grokRefusal(label, limited, marketingBot))
       if (refusal) {
         // The handle works once: show the form again with a new one.

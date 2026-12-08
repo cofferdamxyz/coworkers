@@ -49,6 +49,22 @@ export function looksLikePortal(name: string) {
 }
 
 /**
+ * Why the portal's name may not be given with this list, or null: the Ops bot
+ * reads messages under it as Cofferdam OS's, whose grant reaches every bot. A
+ * grant limited to some bots never carries it, even from the portal's own
+ * client, which registers once for all of its server entries (found
+ * 2026-12-08, when the Grok Bot's entry first connected under this name).
+ */
+export function portalRefusal(
+  label: string,
+  bots: string[] | undefined
+): string | null {
+  return bots !== undefined && looksLikePortal(label)
+    ? `${PORTAL_LABEL} is Cofferdam OS's name, and the Ops bot trusts it: give a connection limited to some bots a name of its own.`
+    : null
+}
+
+/**
  * Why the Grok Bot's label may not be given with this list, or null: that
  * name is the company Grok Bot's, and its grant holds the Marketing bot alone
  * (decision 0097, rule 4), so a wider grant never carries it.

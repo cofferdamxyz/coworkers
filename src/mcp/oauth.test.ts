@@ -279,6 +279,28 @@ describe("the consent page", () => {
     expect((await open(await register("Agent"))).html).not.toContain("The Ops bot reads")
   })
 
+  // Cofferdam (2026-12-08): the portal registers one client for both of its
+  // entries, so the Grok Bot's consent came from the OS's own client.
+  it("refuses the portal's name to its own client's limited grant, and keeps the OS's", async () => {
+    const { clientId } = await connect("Cloudflare MCP Portal", {
+      level: "act",
+      label: "Cloudflare MCP Portal",
+      reach: "all",
+    })
+    const page = await open(clientId)
+    const res = await submit(handleIn(page.html), page.cookie, {
+      level: "act",
+      label: "Cloudflare MCP Portal",
+      reach: "some",
+      bot: "m1",
+    })
+    expect(res.status).toBe(400)
+    expect(await res.text()).toContain("name of its own")
+    expect((await grants()).map((g) => g.metadata.label)).toEqual([
+      "Cloudflare MCP Portal",
+    ])
+  })
+
   it("says what the same client's consent replaces", async () => {
     const { clientId, res } = await connect("Portal", {
       level: "act",
