@@ -868,8 +868,9 @@ settings → GitHub Apps → New GitHub App:
 
 **Progress 2026-12-08:** the App exists (App ID 6116973, badge colour
 `141518`); its id is in `coworkers.deploy.json`. Left: the slug confirmed as
-`cofferdam-marketing-bot`, the installation on `cofferdam`, the label, the key,
-and a deploy so `MARKETING_GITHUB_APP_ID` carries the id.
+`cofferdam-marketing-bot`, the installation on `cofferdam`, the label and the
+key. `MARKETING_GITHUB_APP_ID` carries the id since the deploy of 2026-12-08
+(`7fa3df85`); the connection stays **failed** until the key is set.
 
 **13.2 The label.** `marketing:approved` must exist on `cofferdamxyz/cofferdam`.
 Creating it approves nothing; only you applying it to an issue does:
@@ -1074,3 +1075,4 @@ sign-in after the deploy that carries it, never by hand (workspace decision
 | 2026-11-20 | `940b4b2` | `afc97208-69dd-4eb9-a6fc-acff5f8b8291` | Robot heads off screen stop animating, and the 16 px heads inline in chat are drawn once and kept still (the Ops chat's 54 heads cost 100 to 400 ms a frame on a Pixel 10). Three earlier attempts failed uploading the Worker through ProtonVPN; this one went through without it. From the Mac, `scripts/cofferdam-deploy.ts`. |
 | 2026-11-26 | `15174d4` | `285f4e23-0042-4c6f-b53f-40056f06e481` | The Ops bot reads the credential inventory's export (workspace decision 0099): the KV binding `CREDENTIALS_INVENTORY` (namespace `credentials-inventory`), the connection `cofferdam-ops-credentials` with `credentials_due` and `credentials_inventory`, both read-only, and the weekday check-in naming due credentials. Also carries `782ecef` (the preset bots wear the brand's faces). Deployed by the founder from the Mac. |
 | 2026-12-07 | `cdfec55` | `61062f16-8ef2-4326-baad-2e4f8d305ca2` | The Marketing bot and grants limited to some bots (workspace decision 0097, steps (a) and (b), `50d40d9`), with its read cut narrowed to `skills/cofferdam-basics/` and `docs/app/ux.md` (`cdfec55`). The bot is created in the owner's hub on the next sign-in, its GitHub connection **failed** until step 13; `MARKETING_GITHUB_APP_ID` is empty until 13.3. Also carries `5e0699d` (comments only). Checked after: `/` redirects to Access, `/mcp` without a token answers 401. From the Mac, `scripts/cofferdam-deploy.ts`, on the founder's word ("Deploy it"). |
+| 2026-12-08 | `5e26b2a` | `7fa3df85-cadb-44b0-90c7-2efe5b93aaf6` | The monochrome brand (workspace decision 0104, cofferdam-branding tokens v9; `4f876a9`, `5e26b2a`): primary actions, focus rings, links and text selection in ink, the preset bots' faces greyscale; `--brand` reads `--cd-fg` (cofferdam-branding `fd0be3c`). Carries `697f6ce`, so `MARKETING_GITHUB_APP_ID` is `6116973`; the Marketing bot's connection stays failed until its key (13). Tests 497 passed, 1 skipped (Node 24.19), dry run passed. Checked after: `/` redirects to Access, the manifest answers 200; the uploaded stylesheet holds the ink values and no Cerulean. From the Mac, `scripts/cofferdam-deploy.ts`, on the founder's word ("Yes, deploy it"). |
