@@ -610,8 +610,9 @@ Mono, and Geist Serif, which the fork does not load). The last three are
 cofferdam-branding's `dist/pages/brand.generated.css`,
 `dist/bots/bot-looks.generated.ts` and `fonts/` copied byte for byte; never
 edit them. `bot-looks.generated.ts` is each company bot's face (`bots` in
-cofferdam-branding's `tokens/brand.json`, the same looks as the GitHub Apps'
-pictures): the UserHub gives each preset bot its own on every start
+cofferdam-branding's `tokens/brand.json`; greyscale since tokens v9, while the
+GitHub Apps' pictures in `assets/github/` are still the earlier colours until
+cofferdam-branding renders them again): the UserHub gives each preset bot its own on every start
 (`givePresetFace`), so a bot provisioned with an upstream look changes over on
 the first start after a deploy; messages it sent before keep the look they
 were stamped with. A brand change arrives from cofferdam-branding on the

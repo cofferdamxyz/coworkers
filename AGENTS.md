@@ -115,8 +115,9 @@ and the rest of this file (below the line) is upstream's own guide.
   faces are `COFFERDAM_BOT_LOOKS` in `src/lib/types.ts` (kept out of the
   roster new bots draw from), drawn by `src/components/bot-avatar.tsx` with the
   brand's trim colour.
-  `theme.css` points the `--brand-*` tokens at the `--cd-*` ones: ink primary
-  actions, the accent for focus, links and selection, Geist everywhere. Tests
+  `theme.css` points the `--brand-*` tokens at the `--cd-*` ones: monochrome
+  since workspace decision 0104 (tokens v9), so primary actions, focus rings,
+  links and text selection are ink, Geist everywhere. Tests
   in `brand.test.ts`. A brand change is copied in from cofferdam-branding with
   `node scripts/sync.mjs --only=coworkers --write` (`DEPLOYMENT.md`, Brand).
 - Small, marked hooks in upstream files (each starts with a `Cofferdam:` comment):

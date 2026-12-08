@@ -11,10 +11,11 @@
  * Brand rules that shape the mapping (rules/cofferdam-design.md):
  * - the primary action is ink (white on black), never accent-filled, so
  *   Kumo's primary button reads --cd-fg;
- * - the accent (Base Blue in light, Cerulean in dark) means proof and focus:
- *   focus rings, links, selection (the brand README keeps the accent off
- *   links on the website; here they keep it, ruled by the founder on
- *   2026-11-04, so links stand out from body text in a chat);
+ * - the brand is monochrome (workspace decision 0104, tokens v9): no accent
+ *   colour, so focus rings, links and text selection read in ink (--cd-fg,
+ *   selection at the generated --brand-dim alpha). The generated --brand
+ *   reads --fg, which the generated sheet does not declare, so nothing
+ *   here reads --brand (brand.test.ts checks);
  * - Geist and Geist Mono everywhere.
  * Lines and hover fills keep the app's translucent values, as
  * cofferdam-pages keeps its alpha borders.
@@ -59,8 +60,8 @@
   --brand-accent: var(--cd-fg);
   --brand-accent-hover: color-mix(in oklab, var(--cd-fg) 85%, var(--cd-bg));
   --brand-on-accent: var(--cd-bg);
-  --brand-link: var(--cd-accent);
-  --brand-focus: var(--brand);
+  --brand-link: var(--cd-fg);
+  --brand-focus: var(--cd-fg);
   --brand-selection: var(--brand-dim);
 
   --brand-canvas: var(--cd-surface);

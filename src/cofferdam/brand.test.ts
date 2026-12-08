@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest"
 import { THEME_COLORS } from "@/lib/theme"
 import { BOT_AVATARS, COFFERDAM_BOT_LOOKS } from "@/lib/types"
 import { PRESETS } from "./config"
+import { BOT_LOOKS } from "./brand/bot-looks.generated"
 import { presetAvatar } from "./presets"
 
 const read = (path: string) =>
@@ -61,9 +62,28 @@ describe("the Cofferdam brand layer", () => {
     }
   })
 
-  it("keeps the primary action ink, never the accent", () => {
+  it("draws the primary action, focus and links in ink (decision 0104)", () => {
     expect(mapped.get("--brand-accent")).toBe("var(--cd-fg)")
-    expect(mapped.get("--brand-focus")).toBe("var(--brand)")
+    expect(mapped.get("--brand-focus")).toBe("var(--cd-fg)")
+    expect(mapped.get("--brand-link")).toBe("var(--cd-fg)")
+  })
+
+  it("reads no generated token that points at a name the app lacks", () => {
+    const generatedNames = new Set([...cdLight.keys(), ...cdDark.keys()])
+    for (const [name, value] of mapped) {
+      for (const [, ref] of value.matchAll(/var\((--[\w-]+)\)/g)) {
+        for (const declared of [cdLight.get(ref), cdDark.get(ref)]) {
+          for (const [, inner] of (declared ?? "").matchAll(
+            /var\((--[\w-]+)\)/g
+          )) {
+            expect(
+              generatedNames.has(inner),
+              `${name} → ${ref} → ${inner}`
+            ).toBe(true)
+          }
+        }
+      }
+    }
   })
 
   it("sets Geist and Geist Mono", () => {
@@ -85,9 +105,10 @@ describe("the bots' faces", () => {
     for (const preset of PRESETS) {
       expect(COFFERDAM_BOT_LOOKS).toHaveProperty(presetAvatar(preset))
     }
+    // As cofferdam-branding generated it, so a brand sync never breaks this.
     expect(COFFERDAM_BOT_LOOKS["cofferdam-engineering"]).toMatchObject({
-      shape: "rectangle",
-      color: "#3c8aff",
+      shape: BOT_LOOKS.engineering.shape,
+      color: BOT_LOOKS.engineering.color,
     })
   })
 
