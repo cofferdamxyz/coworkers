@@ -867,9 +867,10 @@ settings → GitHub Apps → New GitHub App:
   do, until it is rendered again.
 
 **Progress 2026-12-08:** the App exists (App ID 6116973, badge colour
-`141518`); its id is in `coworkers.deploy.json`. Left: the slug confirmed as
-`cofferdam-marketing-bot`, the installation on `cofferdam`, the label and the
-key. `MARKETING_GITHUB_APP_ID` carries the id since the deploy of 2026-12-08
+`141518`); its id is in `coworkers.deploy.json`. Checked from CofferdamDev's
+`gh` the same day: slug `cofferdam-marketing-bot`, installed on selected
+repositories of `cofferdamxyz`, Contents read, Issues write, Metadata read, no
+events. Left: the label and the key. `MARKETING_GITHUB_APP_ID` carries the id since the deploy of 2026-12-08
 (`7fa3df85`); the connection stays **failed** until the key is set.
 
 **13.2 The label.** `marketing:approved` must exist on `cofferdamxyz/cofferdam`.
