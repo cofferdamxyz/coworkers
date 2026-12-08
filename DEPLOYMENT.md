@@ -872,7 +872,9 @@ settings → GitHub Apps → New GitHub App:
 `gh` the same day: slug `cofferdam-marketing-bot`, installed on selected
 repositories of `cofferdamxyz`, Contents read, Issues write, Metadata read, no
 events. The label `marketing:approved` created by the founder the same day.
-Left: the key. `MARKETING_GITHUB_APP_ID` carries the id since the deploy of 2026-12-08
+The key was put by the founder the same day (`MARKETING_GITHUB_APP_PRIVATE_KEY`, version
+`741ea1bf`); its vault copy is `coworkers-marketing-github-app-private-key`
+(workspace manifest). Left: the vault push and the inventory record, then 12.5. `MARKETING_GITHUB_APP_ID` carries the id since the deploy of 2026-12-08
 (`7fa3df85`); the connection stays **failed** until the key is set.
 
 **13.2 The label.** `marketing:approved` must exist on `cofferdamxyz/cofferdam`.
