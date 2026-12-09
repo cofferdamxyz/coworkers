@@ -147,7 +147,7 @@ export const MARKETING_TOOLS: ToolDef[] = [
   {
     name: "read_brand",
     description:
-      "Read a file of the public brand repository (cofferdam-branding): brand/README.md, brand/sections/*.md, brand/asset-groups/*.md, assets/README.md, tokens/brand.json or tokens/tokens.json.",
+      "Read a file of the public brand repository (cofferdam-branding): brand/README.md, brand/sections/*.md, brand/asset-groups/*.md, assets/README.md, tokens/brand.json, tokens/tokens.json, the design skill .claude/skills/cofferdam-design/SKILL.md (its section 4 is how a picture or clip for X is made), or the X cover's layout social/x-thread-end.html.",
     inputSchema: {
       type: "object",
       properties: {
@@ -209,7 +209,7 @@ const DOC_PATH =
 /** The path list, as GitHub's commit list takes it. */
 const DOC_ROOTS = ["skills/cofferdam-basics", "docs/app/ux.md"] as const
 const BRAND_PATH =
-  /^(?:brand\/README\.md|brand\/(?:sections|asset-groups)\/[\w-]+\.md|assets\/README\.md|tokens\/(?:brand|tokens)\.json)$/
+  /^(?:brand\/README\.md|brand\/(?:sections|asset-groups)\/[\w-]+\.md|assets\/README\.md|tokens\/(?:brand|tokens)\.json|\.claude\/skills\/cofferdam-design\/SKILL\.md|social\/x-thread-end\.html)$/
 
 /** Why the Marketing bot may not read this workspace path, or null. */
 export function marketingDocRefusal(path: string): string | null {
@@ -222,7 +222,7 @@ export function marketingDocRefusal(path: string): string | null {
 export function brandPathRefusal(path: string): string | null {
   return BRAND_PATH.test(path)
     ? null
-    : "Only brand/README.md, brand/sections/*.md, brand/asset-groups/*.md, assets/README.md, tokens/brand.json and tokens/tokens.json."
+    : "Only brand/README.md, brand/sections/*.md, brand/asset-groups/*.md, assets/README.md, tokens/brand.json, tokens/tokens.json, .claude/skills/cofferdam-design/SKILL.md and social/x-thread-end.html."
 }
 
 interface Issue {
