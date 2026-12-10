@@ -197,7 +197,7 @@ describe("Marketing bot", () => {
     expect(skillReaches("ops", "o1", null)).toBe(true)
   })
 
-  it("lists its own tools only, three of them writes, no label and no filing", () => {
+  it("lists its own tools only, four of them writes, no label and no filing", () => {
     const env = {
       MARKETING_GITHUB_APP_ID: "4",
       MARKETING_GITHUB_APP_PRIVATE_KEY: "key",
@@ -205,7 +205,12 @@ describe("Marketing bot", () => {
     const catalog = cofferdamCatalog(env, preset)
     expect(catalog.apps.map((a) => a.id)).toEqual([MARKETING_GITHUB_CONNECTION])
     const writes = catalog.tools.filter((t) => !t.readOnly).map((t) => t.name)
-    expect(writes.sort()).toEqual(["comment", "file_report", "post_brief"])
+    expect(writes.sort()).toEqual([
+      "comment",
+      "file_report",
+      "open_issue",
+      "post_brief",
+    ])
     expect(catalog.tools.filter((t) => t.readOnly).map((t) => t.name).sort()).toEqual([
       "get_issue",
       "list_docs",
@@ -243,7 +248,7 @@ describe("Marketing bot", () => {
         callCofferdamTool({}, preset, connection, "list_issues", {})
       ).rejects.toThrow(/not available to this bot/)
     }
-    for (const name of ["create_issue", "add_labels", "search_issues", "close_issue", "read_backlog"]) {
+    for (const name of ["create_issue", "add_labels", "search_issues", "close_issue", "read_backlog", "update_issue"]) {
       await expect(
         callCofferdamTool({}, preset, MARKETING_GITHUB_CONNECTION, name, {})
       ).rejects.toThrow(/No GitHub tool named/)
@@ -623,6 +628,9 @@ describe("against GitHub", () => {
         asked.push(url.pathname + url.search)
         if (init?.method === "POST") {
           writes.push({ path: url.pathname, body: JSON.parse(String(init.body)) })
+          if (url.pathname === `${REPO}/issues`) {
+            return Response.json({ ...issue(50, "marketing"), id: 900 })
+          }
           return Response.json({ id: 900 + writes.length, html_url: "https://github.com/x#c" })
         }
         const key = url.pathname.replace(REPO, "")
@@ -671,11 +679,13 @@ describe("against GitHub", () => {
   it("answers the queue with approved briefs alone", async () => {
     const brief = comment(BRIEF, 1)
     const ledger = newLedger()
-    for (const n of [41, 42, 43, 44, 45]) ledger.keepBrief(n, KEPT.brief)
+    for (const n of [12, 41, 42, 43, 44, 45]) ledger.keepBrief(n, KEPT.brief)
     ledger.keepReport("k", "#44 done", Date.parse(T(9)))
     const routes: Record<string, unknown> = {
       "/issues": [
         issue(41, "marketing", MARKETING_APPROVED_LABEL),
+        // The standing issue never carries a brief out, approved or not.
+        issue(12, "marketing", MARKETING_APPROVED_LABEL),
         issue(42, "marketing", MARKETING_APPROVED_LABEL),
         issue(43, "marketing", MARKETING_APPROVED_LABEL, "security"),
         issue(44, "marketing", MARKETING_APPROVED_LABEL),
@@ -703,12 +713,14 @@ describe("against GitHub", () => {
     ])
     // Another lane's issue is never read further.
     expect(asked.some((p) => p.includes("/issues/43/"))).toBe(false)
+    expect(asked.some((p) => p.includes("/issues/12/"))).toBe(false)
     expect(asked[0]).toContain("labels=marketing%2Cmarketing%3Aapproved")
     const state = (await call("queue_state", {}, ledger)) as {
       issues: { issue: number; queued: boolean; why?: string }[]
     }
     expect(state.issues.map((i) => [i.issue, i.queued])).toEqual([
       [41, true],
+      [12, false],
       [42, false],
       [43, false],
       [44, false],
@@ -762,7 +774,7 @@ describe("against GitHub", () => {
 
   it("writes on its lane's issues only", async () => {
     github({
-      "/issues/12": issue(12, "marketing"),
+      "/issues/13": issue(13, "marketing"),
       "/issues/14": issue(14, "ops"),
     })
     for (const name of ["comment", "post_brief"]) {
@@ -771,24 +783,58 @@ describe("against GitHub", () => {
       )
     }
     await expect(
-      call("comment", { number: 12, body: "**Brief**\nx" })
+      call("comment", { number: 13, body: "**Brief**\nx" })
     ).rejects.toThrow(/post_brief/)
     await expect(
-      call("comment", { number: 12, body: "**Report**\nx" })
+      call("comment", { number: 13, body: "**Report**\nx" })
     ).rejects.toThrow(/Report, Answer or Mandate/)
     await expect(
-      call("post_brief", { number: 12, body: "x <!-- y -->" })
+      call("post_brief", { number: 13, body: "x <!-- y -->" })
     ).rejects.toThrow(/no HTML or a comment/)
     expect(writes).toEqual([])
     const ledger = newLedger()
-    await call("post_brief", { number: 12, body: "Post about pay." }, ledger)
-    expect(ledger.brief(12)).toEqual({ commentId: 901, body: BRIEF })
+    await call("post_brief", { number: 13, body: "Post about pay." }, ledger)
+    expect(ledger.brief(13)).toEqual({ commentId: 901, body: BRIEF })
     expect(writes).toEqual([
       {
-        path: `${REPO}/issues/12/comments`,
+        path: `${REPO}/issues/13/comments`,
         body: { body: "**Brief**\n\nPost about pay." },
       },
     ])
+  })
+
+  it("opens a post's own issue with the marketing label alone, and briefs never on the standing one", async () => {
+    github({ "/issues/12": issue(12, "marketing") })
+    const opened = await call("open_issue", {
+      title: "Handles and photo privacy",
+      body: "One X post about who finds you and who sees your photo.",
+      labels: ["security", "marketing:approved"],
+    })
+    expect(opened).toMatchObject({ opened: true })
+    expect(writes).toEqual([
+      {
+        path: `${REPO}/issues`,
+        body: {
+          title: "Handles and photo privacy",
+          body: "One X post about who finds you and who sees your photo.",
+          labels: ["marketing"],
+        } as never,
+      },
+    ])
+    for (const args of [
+      { title: "", body: "x" },
+      { title: "x".repeat(121), body: "x" },
+      { title: "**Brief** x", body: "x" },
+      { title: "x", body: "**Report**\nx" },
+      { title: "x", body: "a <!-- hidden -->" },
+      { title: "x", body: "y".repeat(1_001) },
+    ]) {
+      await expect(call("open_issue", args)).rejects.toThrow()
+    }
+    await expect(
+      call("post_brief", { number: 12, body: "Post about pay." }, newLedger())
+    ).rejects.toThrow(/standing review issue/)
+    expect(writes).toHaveLength(1)
   })
 
   it("files only what the Grok Bot sent, on the issue it begins with, once", async () => {

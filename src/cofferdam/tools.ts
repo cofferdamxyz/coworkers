@@ -1223,8 +1223,10 @@ async function callGitHub(
   // Every Marketing tool is its own, with its own read cut: none falls
   // through to the wider ones below.
   if (preset === "marketing") {
-    if (name === "comment" || name === "post_brief") {
-      const heading = protocolHeadingRefusal(str(args, "body") ?? "")
+    if (name === "comment" || name === "post_brief" || name === "open_issue") {
+      const heading = protocolHeadingRefusal(
+        `${str(args, "title") ?? ""}\n${str(args, "body") ?? ""}`
+      )
       if (heading) throw new Error(`Not posted: ${heading}`)
     }
     return callMarketingTool(env, name, args, ledger)

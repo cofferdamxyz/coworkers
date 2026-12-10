@@ -73,9 +73,11 @@ and the rest of this file (below the line) is upstream's own guide.
   internal numbers sit beside the product's facts, the founder, 2026-12-07;
   `shipped_changes` gives the lines added to those files alone, never a commit's message)
   and fixed paths of the public brand repository; every answer is a part the model sees
-  whole (`ANSWER_MAX`, measured as `agents/guards.ts` does). Three writes,
-  each asked (`post_brief`, `comment`, `file_report`), no label and no filing; a brief
-  takes plain text only (`hiddenTextRefusal`). Floor `bots: "block"`; `isolated`
+  whole (`ANSWER_MAX`, measured as `agents/guards.ts` does). Four writes,
+  each asked (`open_issue`, `post_brief`, `comment`, `file_report`), no label; one issue a
+  post (the founder, 2026-12-09): `open_issue` files a post's own issue with the `marketing`
+  label alone, and the standing issue #12 (`MARKETING_ISSUE`) never takes a brief nor
+  enters the queue; a brief takes plain text only (`hiddenTextRefusal`). Floor `bots: "block"`; `isolated`
   (`presets.ts`): no shared connection, memory or skill, no list or chat of another bot,
   no message or task from one, no routine watch, and the tools its floor blocks removed
   (`removedTools`; Think's own `set_context` is refused when called). The queue the company Grok Bot reads (`marketingQueueBriefs`): a brief

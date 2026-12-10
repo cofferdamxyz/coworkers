@@ -15,6 +15,7 @@ import {
   LANE_LABELS,
   MARKETING_APPROVED_LABEL,
   MARKETING_BOT_LOGIN,
+  MARKETING_ISSUE,
   MARKETING_LABEL,
   WORKSPACE_REPO,
 } from "./config"
@@ -175,8 +176,21 @@ export const MARKETING_TOOLS: ToolDef[] = [
     readOnly: true,
   },
   {
+    name: "open_issue",
+    description: `Open the issue of one post or campaign in ${REPO}, with the \`${MARKETING_LABEL}\` label alone: a short title naming the post, and a body of a sentence or two saying what it is for. Then post its brief on it with post_brief. Always asks the user.`,
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "At most 120 characters." },
+        body: { type: "string", description: "At most 1,000 characters." },
+      },
+      required: ["title", "body"],
+    },
+    readOnly: false,
+  },
+  {
     name: "post_brief",
-    description: `Post a campaign brief as a comment on a \`${MARKETING_LABEL}\` issue in ${REPO}, under the heading the queue reads. A new brief, or an edit of one, needs the founder to apply \`${MARKETING_APPROVED_LABEL}\` again. Always asks the user.`,
+    description: `Post a campaign brief as a comment on the post's own \`${MARKETING_LABEL}\` issue in ${REPO} (never the standing issue #${MARKETING_ISSUE}), under the heading the queue reads. A new brief, or an edit of one, needs the founder to apply \`${MARKETING_APPROVED_LABEL}\` again. Always asks the user.`,
     inputSchema: numberAndBody,
     readOnly: false,
   },
@@ -389,6 +403,9 @@ export function dispatchable(
     : { ok: false, why: "The brief is empty." }
 }
 
+/** Why the standing issue is never a brief's. */
+const STANDING_ISSUE = `#${MARKETING_ISSUE} is the standing review issue: a brief goes on its post's own issue (open_issue), one issue a post.`
+
 /** Every page of an issue's list, or null when it does not end in MAX_PAGES. */
 async function allPages<T>(env: App, path: string, what: string) {
   const all: T[] = []
@@ -440,6 +457,10 @@ async function queueEntries(
     const refusal = marketingIssueRefusal(issue)
     if (refusal || issue.state !== "open") {
       entries.push({ issue: n, ok: false, why: refusal ?? "It is closed." })
+      continue
+    }
+    if (n === MARKETING_ISSUE) {
+      entries.push({ issue: n, ok: false, why: STANDING_ISSUE })
       continue
     }
     try {
@@ -959,9 +980,37 @@ export async function callMarketingTool(
       return readBrand(args)
     case "shipped_changes":
       return shippedChanges(env, args)
+    case "open_issue": {
+      const title = str(args, "title").trim()
+      const body = str(args, "body").trim()
+      if (!title || title.length > 120) {
+        throw new Error("The title is empty or over 120 characters.")
+      }
+      if (body.length > 1_000) {
+        throw new Error("The body is over 1,000 characters: the brief goes in post_brief.")
+      }
+      const refusal =
+        marketingHeadingRefusal(`${title}\n${body}`) ??
+        hiddenTextRefusal(`${title}\n${body}`)
+      if (refusal) throw new Error(`Not opened: ${refusal}`)
+      const issue = await repoApi<Issue>(
+        env,
+        { issues: "write" },
+        "/issues",
+        {
+          method: "POST",
+          body: JSON.stringify({ title, body, labels: [MARKETING_LABEL] }),
+        },
+        "opening the issue"
+      )
+      return { opened: true, ...summary(issue) }
+    }
     case "post_brief":
     case "comment": {
       const n = issueArg(args)
+      if (name === "post_brief" && n === MARKETING_ISSUE) {
+        throw new Error(`Not posted: ${STANDING_ISSUE}`)
+      }
       const body = str(args, "body").trim()
       if (!body) throw new Error("The text is empty.")
       if (body.length > TEXT_MAX) {

@@ -1075,13 +1075,15 @@ sign-in after the deploy that carries it, never by hand (workspace decision
   and routines ask, so nothing it reads can change it unseen. A pipeline you
   write may still give it a step: do not put another bot's output before it.
 - **Writes, each on an approval card, never in a background turn:**
+  `open_issue` (one issue a post, since 2026-12-09: the `marketing` label alone),
   `post_brief` and `comment` (drafts) on `marketing` issues, and `file_report`
   (a Grok Bot report word for word as it arrived, fenced so nothing in it
   renders). The approval card shows the whole text, in the chat and on the
   Desk. A brief takes plain paragraphs, lists, headings and bare addresses
   only, so GitHub shows you all that Grok Bot gets.
-- **Never:** publishing anywhere, a label (`marketing:approved` is yours), filing
-  or closing an issue, `dispatch`, a repository's source, a shell, scripts, the
+- **Never:** publishing anywhere, a label (`marketing:approved` is yours), any
+  issue but a post's own, closing an issue, a brief on the standing issue #12
+  (it holds the weekly note; the queue never takes it), `dispatch`, a repository's source, a shell, scripts, the
   browser, email, managing bots.
 - **Routines:** "Shipped work", weekdays 10:00 São Paulo, and "Weekly marketing
   review", Mondays 10:30, both read-only. GitHub sends this Worker no release
