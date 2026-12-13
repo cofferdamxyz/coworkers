@@ -290,6 +290,7 @@ describe("Marketing bot", () => {
     expect(policy).toMatch(/social\/articles\/<slug>\/article\.md/)
     expect(policy).toMatch(/word for word, links and code included/)
     expect(policy).toMatch(/cofferdam-x-articles/)
+    expect(policy).toMatch(/bind the brief's own words, not the published source/)
   })
 
   it("no bot may apply the approval label", () => {
