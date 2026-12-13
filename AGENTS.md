@@ -72,7 +72,9 @@ and the rest of this file (below the line) is upstream's own guide.
   `docs/app/ux.md` (`marketingDocRefusal`, no link followed; never `docs/product/`, whose
   internal numbers sit beside the product's facts, the founder, 2026-12-07;
   `shipped_changes` gives the lines added to those files alone, never a commit's message)
-  and fixed paths of the public brand repository; every answer is a part the model sees
+  and fixed paths of the public brand repository (the design and X Articles skills, the X
+  cover, and an article's `social/articles/<slug>/article.md` and `launch-post.md`: an X Article's
+  brief names that source and asks for it word for word, the founder, 2026-12-13); every answer is a part the model sees
   whole (`ANSWER_MAX`, measured as `agents/guards.ts` does). Four writes,
   each asked (`open_issue`, `post_brief`, `comment`, `file_report`), no label; one issue a
   post (the founder, 2026-12-09): `open_issue` files a post's own issue with the `marketing`

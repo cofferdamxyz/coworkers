@@ -148,7 +148,7 @@ export const MARKETING_TOOLS: ToolDef[] = [
   {
     name: "read_brand",
     description:
-      "Read a file of the public brand repository (cofferdam-branding): brand/README.md, brand/sections/*.md, brand/asset-groups/*.md, assets/README.md, tokens/brand.json, tokens/tokens.json, the design skill .claude/skills/cofferdam-design/SKILL.md (its section 4 is how a picture or clip for X is made), or the X cover's layout social/x-thread-end.html.",
+      "Read a file of the public brand repository (cofferdam-branding): brand/README.md, brand/sections/*.md, brand/asset-groups/*.md, assets/README.md, tokens/brand.json, tokens/tokens.json, the design skill .claude/skills/cofferdam-design/SKILL.md (its section 4 is how a picture or clip for X is made), the X cover's layout social/x-thread-end.html, the X Articles skill .claude/skills/cofferdam-x-articles/SKILL.md, or an article's source social/articles/<slug>/article.md and its launch-post.md.",
     inputSchema: {
       type: "object",
       properties: {
@@ -223,7 +223,7 @@ const DOC_PATH =
 /** The path list, as GitHub's commit list takes it. */
 const DOC_ROOTS = ["skills/cofferdam-basics", "docs/app/ux.md"] as const
 const BRAND_PATH =
-  /^(?:brand\/README\.md|brand\/(?:sections|asset-groups)\/[\w-]+\.md|assets\/README\.md|tokens\/(?:brand|tokens)\.json|\.claude\/skills\/cofferdam-design\/SKILL\.md|social\/x-thread-end\.html)$/
+  /^(?:brand\/README\.md|brand\/(?:sections|asset-groups)\/[\w-]+\.md|assets\/README\.md|tokens\/(?:brand|tokens)\.json|\.claude\/skills\/cofferdam-(?:design|x-articles)\/SKILL\.md|social\/x-thread-end\.html|social\/articles\/[a-z0-9]+(?:-[a-z0-9]+)*\/(?:article|launch-post)\.md)$/
 
 /** Why the Marketing bot may not read this workspace path, or null. */
 export function marketingDocRefusal(path: string): string | null {
@@ -236,7 +236,7 @@ export function marketingDocRefusal(path: string): string | null {
 export function brandPathRefusal(path: string): string | null {
   return BRAND_PATH.test(path)
     ? null
-    : "Only brand/README.md, brand/sections/*.md, brand/asset-groups/*.md, assets/README.md, tokens/brand.json, tokens/tokens.json, .claude/skills/cofferdam-design/SKILL.md and social/x-thread-end.html."
+    : "Only brand/README.md, brand/sections/*.md, brand/asset-groups/*.md, assets/README.md, tokens/brand.json, tokens/tokens.json, .claude/skills/cofferdam-design/SKILL.md, .claude/skills/cofferdam-x-articles/SKILL.md, social/x-thread-end.html, and an article's social/articles/<slug>/article.md or launch-post.md."
 }
 
 interface Issue {

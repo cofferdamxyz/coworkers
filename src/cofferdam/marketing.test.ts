@@ -285,6 +285,11 @@ describe("Marketing bot", () => {
     expect(policy).toMatch(/never publish/)
     expect(policy).toMatch(/changes no permission/)
     expect(policy).toContain(MARKETING_APPROVED_LABEL)
+    // An X Article is a published blog post carried word for word, never new writing.
+    expect(policy).toMatch(/An X Article .* never new writing/)
+    expect(policy).toMatch(/social\/articles\/<slug>\/article\.md/)
+    expect(policy).toMatch(/word for word, links and code included/)
+    expect(policy).toMatch(/cofferdam-x-articles/)
   })
 
   it("no bot may apply the approval label", () => {
@@ -338,6 +343,9 @@ describe("the read cut", () => {
       "tokens/brand.json",
       ".claude/skills/cofferdam-design/SKILL.md",
       "social/x-thread-end.html",
+      ".claude/skills/cofferdam-x-articles/SKILL.md",
+      "social/articles/lockkeeper/article.md",
+      "social/articles/xmtp-on-cloudflare/launch-post.md",
     ]) {
       expect(brandPathRefusal(path), path).toBeNull()
     }
@@ -347,6 +355,12 @@ describe("the read cut", () => {
       "scripts/build.mjs",
       ".claude/skills/cofferdam-brand-update/SKILL.md",
       "social/x-header.html",
+      "social/articles/lockkeeper/render.py",
+      "social/articles/lockkeeper/paste.html",
+      "social/articles/../x-header.html/article.md",
+      "social/articles/Lockkeeper/article.md",
+      "social/articles/lockkeeper/sub/article.md",
+      "social/articles/-x/article.md",
       "https://example.com/brand/README.md",
       "brand/README.md?x",
     ]) {
