@@ -32,7 +32,7 @@
     "@vitejs/plugin-react": "^6.1.1",
     "cf": "1.0.0-beta.6",
     "typescript": "^7.0.2",
-    "vite": "^8.3.5",
+    "vite": "^8.3.7",
     "vitest": "^5.0.3"
   }
 }
